@@ -1,0 +1,341 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTs(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function getRoom(roomId) {
+      return get(/databases/$(database)/documents/voice_rooms/$(roomId)).data;
+    }
+
+    function isRoomOwner(roomId) {
+      return isSignedIn() && getRoom(roomId).ownerId == request.auth.uid;
+    }
+
+    function isRoomAdmin(roomId) {
+      let room = getRoom(roomId);
+      return isSignedIn() && (
+        room.ownerId == request.auth.uid ||
+        ('adminUids' in room && room.adminUids is list && request.auth.uid in room.adminUids)
+      );
+    }
+
+    function isRoomBanned(roomId) {
+      return isSignedIn() && exists(/databases/$(database)/documents/voice_rooms/$(roomId)/bans/$(request.auth.uid));
+    }
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             (!('yukiId' in data) || (data.yukiId is string && data.yukiId.size() <= 20)) &&
+             (!('username' in data) || (data.username is string && data.username.size() <= 40)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 800)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidRoomFields(data) {
+      return data.publicRoomId is string && data.publicRoomId.size() >= 4 && data.publicRoomId.size() <= 16 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+             (!('ownerAvatar' in data) || (data.ownerAvatar is string && data.ownerAvatar.size() <= 800)) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+             (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 800)) &&
+             data.category in ['Friends', 'PK', 'Music', 'Video', 'Game', 'Chat'] &&
+             data.roomMode in ['Normal', 'Acquaint', 'Auction', 'Video', 'Games', 'Music'] &&
+             (!('roomTag' in data) || (data.roomTag is string && data.roomTag.size() <= 24)) &&
+             data.backgroundId in ['brief', 'bamboo', 'sakura', 'midnight', 'mist'] &&
+             data.visibility in ['PUBLIC', 'PRIVATE'] &&
+             data.hasPassword is bool &&
+             data.seatPermission in ['ANYONE', 'INVITED_ONLY'] &&
+             data.partnerSeatMode in ['DISABLED', 'ENABLED'] &&
+             (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 500)) &&
+             data.banTextChat is bool &&
+             data.banPhotoChat is bool &&
+             data.status in ['ACTIVE', 'CLOSED'] &&
+             data.onlineCount is int && data.onlineCount >= 0 && data.onlineCount <= 5000 &&
+             (!('adminUids' in data) || (data.adminUids is list && data.adminUids.size() <= 20)) &&
+             (!('invitedSeatUids' in data) || (data.invitedSeatUids is list && data.invitedSeatUids.size() <= 30)) &&
+             isValidTs(data.createdAt) &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidVoiceRoomCreate(data) {
+      return isValidRoomFields(data) &&
+             data.ownerId == request.auth.uid &&
+             data.status == 'ACTIVE' &&
+             !('id' in data);
+    }
+
+    function isValidVoiceRoomAdminUpdate(incoming, existing) {
+      let isAdmin = existing.ownerId == request.auth.uid ||
+                    ('adminUids' in existing && existing.adminUids is list && request.auth.uid in existing.adminUids);
+      let ownerOnlyFieldsUnchanged = incoming.ownerId == existing.ownerId &&
+                                     incoming.createdAt == existing.createdAt &&
+                                     incoming.publicRoomId == existing.publicRoomId &&
+                                     (existing.ownerId == request.auth.uid || (
+                                       incoming.status == existing.status &&
+                                       incoming.get('adminUids', []) == existing.get('adminUids', [])
+                                     ));
+      return isAdmin &&
+             ownerOnlyFieldsUnchanged &&
+             isValidRoomFields(incoming) &&
+             !('id' in incoming);
+    }
+
+    function isValidVoiceRoomCountUpdate(roomId, incoming, existing) {
+      return !isRoomBanned(roomId) &&
+             incoming.diff(existing).affectedKeys().hasOnly(['onlineCount', 'updatedAt']) &&
+             incoming.onlineCount is int &&
+             incoming.onlineCount >= 0 &&
+             incoming.onlineCount <= 5000 &&
+             isValidTs(incoming.updatedAt);
+    }
+
+    function isValidRoomSecret(data) {
+      return data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 128 &&
+             isValidTs(data.updatedAt);
+    }
+
+    function isValidSeat(data, seatIndex) {
+      return data.seatIndex is int &&
+             data.seatIndex >= 0 && data.seatIndex <= 7 &&
+             string(data.seatIndex) == seatIndex &&
+             data.occupantId is string && data.occupantId.size() <= 128 &&
+             (!('occupantName' in data) || (data.occupantName is string && data.occupantName.size() <= 60)) &&
+             (!('occupantAvatar' in data) || (data.occupantAvatar is string && data.occupantAvatar.size() <= 800)) &&
+             data.locked is bool &&
+             data.micEnabled is bool &&
+             data.mutedByAdmin is bool &&
+             isValidTs(data.updatedAt);
+    }
+
+    function canUpdateSeat(roomId, incoming, existing) {
+      let room = getRoom(roomId);
+      let isAdmin = isRoomAdmin(roomId);
+      let canTakeSeatByPerm = room.seatPermission == 'ANYONE' ||
+                              isAdmin ||
+                              ('invitedSeatUids' in room && room.invitedSeatUids is list && request.auth.uid in room.invitedSeatUids);
+      let isClaimingEmpty = existing.occupantId == '' &&
+                            !existing.locked &&
+                            incoming.occupantId == request.auth.uid &&
+                            incoming.locked == existing.locked &&
+                            !incoming.mutedByAdmin &&
+                            canTakeSeatByPerm;
+      let isReleasingSelf = existing.occupantId == request.auth.uid &&
+                            incoming.occupantId == '' &&
+                            !incoming.micEnabled &&
+                            !incoming.mutedByAdmin &&
+                            incoming.locked == existing.locked;
+      let isTogglingSelfMic = existing.occupantId == request.auth.uid &&
+                              incoming.occupantId == request.auth.uid &&
+                              incoming.locked == existing.locked &&
+                              incoming.mutedByAdmin == existing.mutedByAdmin &&
+                              (!incoming.micEnabled || !existing.mutedByAdmin);
+      return isAdmin || isClaimingEmpty || isReleasingSelf || isTogglingSelfMic;
+    }
+
+    function canJoinRoomWithPassword(roomId, memberData) {
+      let room = getRoom(roomId);
+      return room.status == 'ACTIVE' && (
+        !room.hasPassword ||
+        isRoomAdmin(roomId) ||
+        (
+          'passwordProof' in memberData &&
+          memberData.passwordProof is string &&
+          exists(/databases/$(database)/documents/voice_rooms/$(roomId)/secrets/lock) &&
+          memberData.passwordProof == get(/databases/$(database)/documents/voice_rooms/$(roomId)/secrets/lock).data.passwordHash
+        )
+      );
+    }
+
+    function isValidRoomMember(data, memberUid, roomId) {
+      let room = getRoom(roomId);
+      let allowedRole = (data.role == 'OWNER' && room.ownerId == memberUid) ||
+                        (data.role == 'ADMIN' && ('adminUids' in room && memberUid in room.adminUids)) ||
+                        (data.role in ['MEMBER', 'LISTENER']);
+      return data.userId is string && data.userId == memberUid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 800)) &&
+             allowedRole &&
+             data.active is bool &&
+             data.mutedByAdmin is bool &&
+             (!('passwordProof' in data) || (data.passwordProof is string && data.passwordProof.size() <= 128)) &&
+             isValidTs(data.joinedAt) &&
+             isValidTs(data.lastSeenAt);
+    }
+
+    function isValidSelfMemberUpdate(incoming, existing, roomId) {
+      return incoming.userId == existing.userId &&
+             incoming.joinedAt == existing.joinedAt &&
+             incoming.mutedByAdmin == existing.mutedByAdmin &&
+             incoming.role == existing.role &&
+             isValidRoomMember(incoming, existing.userId, roomId);
+    }
+
+    function isValidAdminMemberUpdate(incoming, existing) {
+      return incoming.userId == existing.userId &&
+             incoming.joinedAt == existing.joinedAt &&
+             incoming.role in ['OWNER', 'ADMIN', 'MEMBER', 'LISTENER'] &&
+             (existing.role != 'OWNER' || incoming.role == 'OWNER') &&
+             incoming.mutedByAdmin is bool &&
+             incoming.active is bool &&
+             isValidTs(incoming.lastSeenAt);
+    }
+
+    function isValidRoomMessage(roomId, data) {
+      let room = getRoom(roomId);
+      let isAdmin = isRoomAdmin(roomId);
+      let allowedByChatBan = (data.type in ['TEXT', 'EMOJI'] && (!room.banTextChat || isAdmin)) ||
+                             (data.type == 'IMAGE' && (!room.banPhotoChat || isAdmin)) ||
+                             (data.type in ['GIFT', 'SYSTEM']);
+      return data.roomId == roomId &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             (!('senderAvatar' in data) || (data.senderAvatar is string && data.senderAvatar.size() <= 800)) &&
+             data.type in ['TEXT', 'EMOJI', 'IMAGE', 'GIFT', 'SYSTEM'] &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 800)) &&
+             (!('giftName' in data) || (data.giftName is string && data.giftName.size() <= 60)) &&
+             (!('giftValue' in data) || (data.giftValue is int && data.giftValue >= 0)) &&
+             isValidTs(data.createdAt) &&
+             allowedByChatBan;
+    }
+
+    function isValidSignal(data) {
+      return data.roomId is string && isValidId(data.roomId) &&
+             data.fromUid is string && isValidId(data.fromUid) &&
+             data.toUid is string && isValidId(data.toUid) &&
+             data.type in ['OFFER', 'ANSWER', 'ICE', 'BYE'] &&
+             (!('sdp' in data) || (data.sdp is string && data.sdp.size() <= 20000)) &&
+             (!('iceCandidate' in data) || (data.iceCandidate is string && data.iceCandidate.size() <= 2000)) &&
+             (!('iceSdpMid' in data) || (data.iceSdpMid is string && data.iceSdpMid.size() <= 64)) &&
+             (!('iceSdpMLineIndex' in data) || (data.iceSdpMLineIndex is int && data.iceSdpMLineIndex >= 0)) &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidBan(data, targetUid) {
+      return data.targetUid == targetUid &&
+             (!('targetName' in data) || (data.targetName is string && data.targetName.size() <= 60)) &&
+             data.bannedBy == request.auth.uid &&
+             (!('reason' in data) || (data.reason is string && data.reason.size() <= 240)) &&
+             isValidTs(data.createdAt);
+    }
+
+    function isValidRoomReport(data) {
+      return data.roomId is string && isValidId(data.roomId) &&
+             data.reporterId is string && data.reporterId == request.auth.uid &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 120 &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 500)) &&
+             isValidTs(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.uid == resource.data.uid;
+      allow delete: if isOwner(userId);
+
+      match /settings/{docId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /voice_history/{roomId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          request.resource.data.roomId == roomId &&
+          isValidTs(request.resource.data.visitedAt);
+      }
+
+      match /following/{targetUid} {
+        allow read: if isSignedIn();
+        allow write: if isOwner(userId);
+      }
+    }
+
+    match /voice_rooms/{roomId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.ownerId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(roomId) && isValidVoiceRoomCreate(request.resource.data);
+      allow update: if isSignedIn() && !isRoomBanned(roomId) && (
+        isValidVoiceRoomAdminUpdate(request.resource.data, resource.data) ||
+        isValidVoiceRoomCountUpdate(roomId, request.resource.data, resource.data)
+      );
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /secrets/{secretId} {
+        allow get: if isSignedIn() && !isRoomBanned(roomId);
+        allow list: if false;
+        allow create, update: if isSignedIn() && isRoomAdmin(roomId) && isValidRoomSecret(request.resource.data);
+        allow delete: if isSignedIn() && isRoomAdmin(roomId);
+      }
+
+      match /seats/{seatIndex} {
+        allow read: if isSignedIn() && !isRoomBanned(roomId);
+        allow create: if isSignedIn() && isRoomAdmin(roomId) && isValidSeat(request.resource.data, seatIndex);
+        allow update: if isSignedIn() && !isRoomBanned(roomId) && isValidSeat(request.resource.data, seatIndex) && canUpdateSeat(roomId, request.resource.data, resource.data);
+        allow delete: if isSignedIn() && isRoomAdmin(roomId);
+      }
+
+      match /members/{memberUid} {
+        allow read: if isSignedIn() && !isRoomBanned(roomId);
+        allow create: if isSignedIn() &&
+          request.auth.uid == memberUid &&
+          !isRoomBanned(roomId) &&
+          canJoinRoomWithPassword(roomId, request.resource.data) &&
+          isValidRoomMember(request.resource.data, memberUid, roomId);
+        allow update: if isSignedIn() && !isRoomBanned(roomId) && (
+          (request.auth.uid == memberUid && isValidSelfMemberUpdate(request.resource.data, resource.data, roomId)) ||
+          (isRoomAdmin(roomId) && isValidAdminMemberUpdate(request.resource.data, resource.data))
+        );
+        allow delete: if isSignedIn() && (
+          request.auth.uid == memberUid ||
+          (isRoomAdmin(roomId) && memberUid != getRoom(roomId).ownerId)
+        );
+      }
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && !isRoomBanned(roomId);
+        allow create: if isSignedIn() && !isRoomBanned(roomId) && isValidRoomMessage(roomId, request.resource.data);
+        allow delete: if isSignedIn() && (resource.data.senderId == request.auth.uid || isRoomAdmin(roomId));
+      }
+
+      match /signals/{signalId} {
+        allow read: if isSignedIn() && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
+        allow create: if isSignedIn() && !isRoomBanned(roomId) && request.resource.data.fromUid == request.auth.uid && isValidSignal(request.resource.data);
+        allow delete: if isSignedIn() && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
+      }
+
+      match /bans/{targetUid} {
+        allow get: if isSignedIn() && (request.auth.uid == targetUid || isRoomAdmin(roomId));
+        allow list: if isSignedIn() && isRoomAdmin(roomId);
+        allow create, update: if isSignedIn() && isRoomAdmin(roomId) && targetUid != getRoom(roomId).ownerId && isValidBan(request.resource.data, targetUid);
+        allow delete: if isSignedIn() && isRoomAdmin(roomId);
+      }
+    }
+
+    match /voice_room_reports/{reportId} {
+      allow create: if isSignedIn() && isValidRoomReport(request.resource.data);
+      allow read: if isSignedIn() && resource.data.reporterId == request.auth.uid;
+    }
+  }
+}

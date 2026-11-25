@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="yuki_violet">#FF7B4FE8</color>
+    <color name="yuki_violet_pressed">#FF6B3FE0</color>
+    <color name="yuki_lavender">#FFF1ECFF</color>
+    <color name="yuki_white">#FFFFFFFF</color>
+    <color name="yuki_background">#FFFAFAFF</color>
+    <color name="yuki_shell">#FFF3F2FA</color>
+    <color name="yuki_charcoal">#FF1A1630</color>
+    <color name="yuki_deep_blue">#FF0F0B1F</color>
+    <color name="yuki_badge_red">#FFFF4D4F</color>
+    <color name="yuki_orange">#FFFD753B</color>
+    <color name="yuki_text_primary">#FF1B1A4B</color>
+    <color name="yuki_text_secondary">#FF6E6C9A</color>
+    <color name="yuki_divider">#FFDCD6F5</color>
+    <color name="yuki_online_green">#FF22C55E</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

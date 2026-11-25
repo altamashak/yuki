@@ -1,0 +1,1046 @@
+{
+  "version": 1,
+  "sourcePdf": "YUKI_Icon_Reference_Catalog_563166f3.pdf",
+  "icons": [
+    {
+      "name": "nav_weplay_inactive",
+      "assetPath": "icons/nav/weplay_inactive.png",
+      "drawableRes": "ic_pdf_nav_weplay_inactive",
+      "sourceImage": "img_001.jpg",
+      "sourcePage": 1,
+      "bbox": [
+        206,
+        122,
+        238,
+        185
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "BottomTabBar WePlay inactive (S1,S4,S6-S8)"
+    },
+    {
+      "name": "nav_weplay_active",
+      "assetPath": "icons/nav/weplay_active.png",
+      "drawableRes": "ic_pdf_nav_weplay_active",
+      "sourceImage": "img_023.jpg",
+      "sourcePage": 8,
+      "bbox": [
+        37,
+        1418,
+        62,
+        50
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "BottomTabBar WePlay active (S1)"
+    },
+    {
+      "name": "nav_voice_room_inactive",
+      "assetPath": "icons/nav/voice_room_inactive.png",
+      "drawableRes": "ic_pdf_nav_voice_room_inactive",
+      "sourceImage": "img_001.jpg",
+      "sourcePage": 1,
+      "bbox": [
+        812,
+        106,
+        252,
+        210
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "BottomTabBar Voice Room inactive (S1,S4)"
+    },
+    {
+      "name": "nav_chats_inactive",
+      "assetPath": "icons/nav/chats_inactive.png",
+      "drawableRes": "ic_pdf_nav_chats_inactive",
+      "sourceImage": "img_025.jpg",
+      "sourcePage": 9,
+      "bbox": [
+        326,
+        1402,
+        58,
+        48
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "BottomTabBar Chats inactive"
+    },
+    {
+      "name": "nav_chats_active_cyan",
+      "assetPath": "icons/nav/chats_active_cyan.png",
+      "drawableRes": "ic_pdf_nav_chats_active_cyan",
+      "sourceImage": "img_001.jpg",
+      "sourcePage": 1,
+      "bbox": [
+        1440,
+        74,
+        305,
+        245
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "BottomTabBar Chats active cyan"
+    },
+    {
+      "name": "nav_chats_active_navy",
+      "assetPath": "icons/nav/chats_active_navy.png",
+      "drawableRes": "ic_pdf_nav_chats_active_navy",
+      "sourceImage": "img_021.jpg",
+      "sourcePage": 7,
+      "bbox": [
+        320,
+        1404,
+        72,
+        58
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "BottomTabBar Chats active navy"
+    },
+    {
+      "name": "nav_discover_inactive",
+      "assetPath": "icons/nav/discover_inactive.png",
+      "drawableRes": "ic_pdf_nav_discover_inactive",
+      "sourceImage": "img_001.jpg",
+      "sourcePage": 1,
+      "bbox": [
+        2060,
+        76,
+        300,
+        240
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "BottomTabBar Discover inactive"
+    },
+    {
+      "name": "nav_discover_active",
+      "assetPath": "icons/nav/discover_active.png",
+      "drawableRes": "ic_pdf_nav_discover_active",
+      "sourceImage": "img_017.jpg",
+      "sourcePage": 6,
+      "bbox": [
+        1020,
+        28,
+        152,
+        122
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "BottomTabBar Discover active"
+    },
+    {
+      "name": "nav_me_inactive",
+      "assetPath": "icons/nav/me_inactive.png",
+      "drawableRes": "ic_pdf_nav_me_inactive",
+      "sourceImage": "img_001.jpg",
+      "sourcePage": 1,
+      "bbox": [
+        2676,
+        90,
+        232,
+        224
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "BottomTabBar Me inactive"
+    },
+    {
+      "name": "nav_me_active",
+      "assetPath": "icons/nav/me_active.png",
+      "drawableRes": "ic_pdf_nav_me_active",
+      "sourceImage": "img_025.jpg",
+      "sourcePage": 9,
+      "bbox": [
+        592,
+        1400,
+        66,
+        66
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "BottomTabBar Me active"
+    },
+    {
+      "name": "nav_voice_room_active",
+      "assetPath": "icons/nav/voice_room_active.png",
+      "drawableRes": "ic_pdf_nav_voice_room_active",
+      "sourceImage": "img_001.jpg (filled two-tone #00CCF5 from PDF outline silhouette)",
+      "sourcePage": 1,
+      "bbox": [
+        812,
+        106,
+        252,
+        210
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "BottomTabBar Voice Room active (S6-S8)"
+    },
+    {
+      "name": "feed_coin",
+      "assetPath": "icons/feed/coin.png",
+      "drawableRes": "ic_pdf_feed_coin",
+      "sourceImage": "img_013.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        282,
+        14,
+        94,
+        78
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 CoinPill, S12 Membership Fees"
+    },
+    {
+      "name": "feed_plus_orange",
+      "assetPath": "icons/feed/plus_orange.png",
+      "drawableRes": "ic_pdf_feed_plus_orange",
+      "sourceImage": "img_013.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        458,
+        22,
+        52,
+        56
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 CoinPill '+'"
+    },
+    {
+      "name": "feed_events_star",
+      "assetPath": "icons/feed/events_star.png",
+      "drawableRes": "ic_pdf_feed_events_star",
+      "sourceImage": "img_023.jpg",
+      "sourcePage": 8,
+      "bbox": [
+        595,
+        58,
+        68,
+        68
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 Events top tile"
+    },
+    {
+      "name": "feed_mystery_society",
+      "assetPath": "icons/feed/mystery_society.png",
+      "drawableRes": "ic_pdf_feed_mystery_society",
+      "sourceImage": "img_023.jpg",
+      "sourcePage": 8,
+      "bbox": [
+        480,
+        56,
+        78,
+        68
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 Mystery Society thumb & landing"
+    },
+    {
+      "name": "feed_tasks_hex",
+      "assetPath": "icons/feed/tasks_hex.png",
+      "drawableRes": "ic_pdf_feed_tasks_hex",
+      "sourceImage": "img_013.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        614,
+        204,
+        204,
+        194
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 Tasks shortcut hex"
+    },
+    {
+      "name": "feed_crown",
+      "assetPath": "icons/feed/crown.png",
+      "drawableRes": "ic_pdf_feed_crown",
+      "sourceImage": "img_013.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        110,
+        182,
+        80,
+        72
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 Ranking gold crown"
+    },
+    {
+      "name": "feed_verified",
+      "assetPath": "icons/feed/verified.png",
+      "drawableRes": "ic_pdf_feed_verified",
+      "sourceImage": "img_023.jpg",
+      "sourcePage": 8,
+      "bbox": [
+        274,
+        360,
+        32,
+        32
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 PostCard verified check"
+    },
+    {
+      "name": "feed_kebab",
+      "assetPath": "icons/feed/kebab.png",
+      "drawableRes": "ic_pdf_feed_kebab",
+      "sourceImage": "img_023.jpg",
+      "sourcePage": 8,
+      "bbox": [
+        628,
+        354,
+        22,
+        42
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S1 PostCard header kebab"
+    },
+    {
+      "name": "feed_heart_red",
+      "assetPath": "icons/feed/heart_red.png",
+      "drawableRes": "ic_pdf_feed_heart_red",
+      "sourceImage": "img_014.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        92,
+        636,
+        78,
+        76
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S1 PostActionBar liked heart"
+    },
+    {
+      "name": "feed_comment",
+      "assetPath": "icons/feed/comment.png",
+      "drawableRes": "ic_pdf_feed_comment",
+      "sourceImage": "img_014.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        346,
+        634,
+        82,
+        80
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S1 PostActionBar comment"
+    },
+    {
+      "name": "feed_reaction_sparkle",
+      "assetPath": "icons/feed/reaction_sparkle.png",
+      "drawableRes": "ic_pdf_feed_reaction_sparkle",
+      "sourceImage": "img_014.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        576,
+        630,
+        86,
+        82
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S1 PostActionBar reaction_sparkle"
+    },
+    {
+      "name": "feed_send",
+      "assetPath": "icons/feed/send.png",
+      "drawableRes": "ic_pdf_feed_send",
+      "sourceImage": "img_014.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        816,
+        632,
+        84,
+        80
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S1 PostActionBar send"
+    },
+    {
+      "name": "feed_bookmark",
+      "assetPath": "icons/feed/bookmark.png",
+      "drawableRes": "ic_pdf_feed_bookmark",
+      "sourceImage": "img_014.jpg",
+      "sourcePage": 5,
+      "bbox": [
+        1245,
+        632,
+        68,
+        80
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S1 PostActionBar bookmark"
+    },
+    {
+      "name": "common_back_chevron",
+      "assetPath": "icons/common/back_chevron.png",
+      "drawableRes": "ic_pdf_common_back_chevron",
+      "sourceImage": "img_007.jpg",
+      "sourcePage": 3,
+      "bbox": [
+        74,
+        186,
+        54,
+        80
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S2,S5,S10,S12,S13 back navigation"
+    },
+    {
+      "name": "common_kebab_vert",
+      "assetPath": "icons/common/kebab_vert.png",
+      "drawableRes": "ic_pdf_common_kebab_vert",
+      "sourceImage": "img_007.jpg",
+      "sourcePage": 3,
+      "bbox": [
+        1304,
+        186,
+        32,
+        80
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5,S13 vertical more kebab"
+    },
+    {
+      "name": "common_search",
+      "assetPath": "icons/common/search.png",
+      "drawableRes": "ic_pdf_common_search",
+      "sourceImage": "img_016.jpg",
+      "sourcePage": 6,
+      "bbox": [
+        1036,
+        110,
+        74,
+        72
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S4,S6-S8,S14 search action"
+    },
+    {
+      "name": "common_more_horiz",
+      "assetPath": "icons/common/more_horiz.png",
+      "drawableRes": "ic_pdf_common_more_horiz",
+      "sourceImage": "img_016.jpg",
+      "sourcePage": 6,
+      "bbox": [
+        1216,
+        132,
+        72,
+        38
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S4,S10,S15 horizontal more dots"
+    },
+    {
+      "name": "common_chevron_right",
+      "assetPath": "icons/common/chevron_right.png",
+      "drawableRes": "ic_pdf_common_chevron_right",
+      "sourceImage": "img_010.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        1308,
+        94,
+        35,
+        50
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S6,S11,S12,Me chevron right"
+    },
+    {
+      "name": "chat_paintbrush",
+      "assetPath": "icons/chat/paintbrush.png",
+      "drawableRes": "ic_pdf_chat_paintbrush",
+      "sourceImage": "img_016.jpg",
+      "sourcePage": 6,
+      "bbox": [
+        310,
+        112,
+        76,
+        70
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S4 Chats title brush"
+    },
+    {
+      "name": "chat_story_plus",
+      "assetPath": "icons/chat/story_plus.png",
+      "drawableRes": "ic_pdf_chat_story_plus",
+      "sourceImage": "img_016.jpg",
+      "sourcePage": 6,
+      "bbox": [
+        250,
+        410,
+        44,
+        44
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S4 Your Story '+' badge"
+    },
+    {
+      "name": "chat_phone_outline",
+      "assetPath": "icons/chat/phone_outline.png",
+      "drawableRes": "ic_pdf_chat_phone_outline",
+      "sourceImage": "img_007.jpg",
+      "sourcePage": 3,
+      "bbox": [
+        950,
+        180,
+        90,
+        90
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Voice call header action"
+    },
+    {
+      "name": "chat_video_outline",
+      "assetPath": "icons/chat/video_outline.png",
+      "drawableRes": "ic_pdf_chat_video_outline",
+      "sourceImage": "img_007.jpg",
+      "sourcePage": 3,
+      "bbox": [
+        1116,
+        182,
+        104,
+        84
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Video call header action"
+    },
+    {
+      "name": "chat_friends_add",
+      "assetPath": "icons/chat/friends_add.png",
+      "drawableRes": "ic_pdf_chat_friends_add",
+      "sourceImage": "img_019.jpg",
+      "sourcePage": 7,
+      "bbox": [
+        188,
+        226,
+        28,
+        26
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S5 System chip friends-add"
+    },
+    {
+      "name": "chat_double_check",
+      "assetPath": "icons/chat/double_check.png",
+      "drawableRes": "ic_pdf_chat_double_check",
+      "sourceImage": "img_019.jpg",
+      "sourcePage": 7,
+      "bbox": [
+        533,
+        333,
+        22,
+        18
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S5 Sent bubble read check"
+    },
+    {
+      "name": "chat_voice_play",
+      "assetPath": "icons/chat/voice_play.png",
+      "drawableRes": "ic_pdf_chat_voice_play",
+      "sourceImage": "img_019.jpg",
+      "sourcePage": 7,
+      "bbox": [
+        130,
+        622,
+        54,
+        54
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S5 Voice note play circle"
+    },
+    {
+      "name": "chat_download_circle",
+      "assetPath": "icons/chat/download_circle.png",
+      "drawableRes": "ic_pdf_chat_download_circle",
+      "sourceImage": "img_019.jpg",
+      "sourcePage": 7,
+      "bbox": [
+        598,
+        704,
+        44,
+        44
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S5 Image message download"
+    },
+    {
+      "name": "chat_mic_outline",
+      "assetPath": "icons/chat/mic_outline.png",
+      "drawableRes": "ic_pdf_chat_mic_outline",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        66,
+        172,
+        74,
+        96
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Composer mic"
+    },
+    {
+      "name": "chat_emoji",
+      "assetPath": "icons/chat/emoji.png",
+      "drawableRes": "ic_pdf_chat_emoji",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        958,
+        174,
+        108,
+        100
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Composer emoji"
+    },
+    {
+      "name": "chat_gift",
+      "assetPath": "icons/chat/gift.png",
+      "drawableRes": "ic_pdf_chat_gift",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        1124,
+        172,
+        100,
+        100
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S5 Composer & S10/S15 gift"
+    },
+    {
+      "name": "chat_close_x_circle",
+      "assetPath": "icons/chat/close_x_circle.png",
+      "drawableRes": "ic_pdf_chat_close_x_circle",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        1274,
+        180,
+        82,
+        82
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S5 Composer tray toggle"
+    },
+    {
+      "name": "chat_tray_album",
+      "assetPath": "icons/chat/tray_album.png",
+      "drawableRes": "ic_pdf_chat_tray_album",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        172,
+        408,
+        130,
+        124
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Tray Album"
+    },
+    {
+      "name": "chat_tray_camera",
+      "assetPath": "icons/chat/tray_camera.png",
+      "drawableRes": "ic_pdf_chat_tray_camera",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        482,
+        410,
+        146,
+        122
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Tray Camera"
+    },
+    {
+      "name": "chat_tray_private_photos",
+      "assetPath": "icons/chat/tray_private_photos.png",
+      "drawableRes": "ic_pdf_chat_tray_private_photos",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        802,
+        428,
+        150,
+        92
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Tray Private Photos mask"
+    },
+    {
+      "name": "chat_tray_games",
+      "assetPath": "icons/chat/tray_games.png",
+      "drawableRes": "ic_pdf_chat_tray_games",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        1122,
+        414,
+        146,
+        112
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Tray Games"
+    },
+    {
+      "name": "chat_tray_red_packet",
+      "assetPath": "icons/chat/tray_red_packet.png",
+      "drawableRes": "ic_pdf_chat_tray_red_packet",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        178,
+        726,
+        118,
+        126
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Tray Red Packet"
+    },
+    {
+      "name": "chat_tray_contact_card",
+      "assetPath": "icons/chat/tray_contact_card.png",
+      "drawableRes": "ic_pdf_chat_tray_contact_card",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        502,
+        726,
+        108,
+        126
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Tray Contact Card"
+    },
+    {
+      "name": "chat_tray_voice_chat",
+      "assetPath": "icons/chat/tray_voice_chat.png",
+      "drawableRes": "ic_pdf_chat_tray_voice_chat",
+      "sourceImage": "img_006.jpg",
+      "sourcePage": 2,
+      "bbox": [
+        818,
+        726,
+        120,
+        122
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S5 Tray Voice Chat"
+    },
+    {
+      "name": "settings_vip_center",
+      "assetPath": "icons/settings/vip_center.png",
+      "drawableRes": "ic_pdf_settings_vip_center",
+      "sourceImage": "img_009.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        108,
+        106,
+        142,
+        118
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "Me VIP Center quick card"
+    },
+    {
+      "name": "settings_shop",
+      "assetPath": "icons/settings/shop.png",
+      "drawableRes": "ic_pdf_settings_shop",
+      "sourceImage": "img_009.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        470,
+        106,
+        132,
+        120
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "Me Shop quick card"
+    },
+    {
+      "name": "settings_play_show",
+      "assetPath": "icons/settings/play_show.png",
+      "drawableRes": "ic_pdf_settings_play_show",
+      "sourceImage": "img_009.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        844,
+        102,
+        146,
+        124
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "Me PLAY Show quick card"
+    },
+    {
+      "name": "settings_my_home",
+      "assetPath": "icons/settings/my_home.png",
+      "drawableRes": "ic_pdf_settings_my_home",
+      "sourceImage": "img_009.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        1156,
+        102,
+        144,
+        122
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "Me My Home quick card"
+    },
+    {
+      "name": "settings_moments",
+      "assetPath": "icons/settings/moments.png",
+      "drawableRes": "ic_pdf_settings_moments",
+      "sourceImage": "img_010.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        72,
+        78,
+        80,
+        82
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Moments row"
+    },
+    {
+      "name": "settings_stats",
+      "assetPath": "icons/settings/stats.png",
+      "drawableRes": "ic_pdf_settings_stats",
+      "sourceImage": "img_010.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        66,
+        296,
+        86,
+        78
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Stats row"
+    },
+    {
+      "name": "settings_visitors",
+      "assetPath": "icons/settings/visitors.png",
+      "drawableRes": "ic_pdf_settings_visitors",
+      "sourceImage": "img_010.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        68,
+        518,
+        84,
+        70
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Visitors row"
+    },
+    {
+      "name": "settings_invite_friends",
+      "assetPath": "icons/settings/invite_friends.png",
+      "drawableRes": "ic_pdf_settings_invite_friends",
+      "sourceImage": "img_010.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        72,
+        768,
+        76,
+        82
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Invite Friends row"
+    },
+    {
+      "name": "settings_badge",
+      "assetPath": "icons/settings/badge.png",
+      "drawableRes": "ic_pdf_settings_badge",
+      "sourceImage": "img_010.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        68,
+        984,
+        82,
+        88
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Badge row"
+    },
+    {
+      "name": "settings_contributions",
+      "assetPath": "icons/settings/contributions.png",
+      "drawableRes": "ic_pdf_settings_contributions",
+      "sourceImage": "img_010.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        72,
+        1208,
+        76,
+        70
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Contributions row"
+    },
+    {
+      "name": "settings_language",
+      "assetPath": "icons/settings/language.png",
+      "drawableRes": "ic_pdf_settings_language",
+      "sourceImage": "img_011.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        68,
+        160,
+        82,
+        82
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Language row"
+    },
+    {
+      "name": "settings_parental",
+      "assetPath": "icons/settings/parental.png",
+      "drawableRes": "ic_pdf_settings_parental",
+      "sourceImage": "img_011.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        72,
+        380,
+        76,
+        82
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Parental control mode row"
+    },
+    {
+      "name": "settings_help_center",
+      "assetPath": "icons/settings/help_center.png",
+      "drawableRes": "ic_pdf_settings_help_center",
+      "sourceImage": "img_011.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        70,
+        594,
+        78,
+        82
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Help Center row"
+    },
+    {
+      "name": "settings_security_center",
+      "assetPath": "icons/settings/security_center.png",
+      "drawableRes": "ic_pdf_settings_security_center",
+      "sourceImage": "img_011.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        70,
+        808,
+        80,
+        84
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "Me Security Center row"
+    },
+    {
+      "name": "settings_gear",
+      "assetPath": "icons/settings/gear.png",
+      "drawableRes": "ic_pdf_settings_gear",
+      "sourceImage": "img_011.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        70,
+        1030,
+        80,
+        76
+      ],
+      "format": "png",
+      "tintable": true,
+      "usedIn": "S11, Me Settings row"
+    },
+    {
+      "name": "voice_promo_gift_49",
+      "assetPath": "icons/voice/promo_gift_49.png",
+      "drawableRes": "ic_pdf_voice_promo_gift_49",
+      "sourceImage": "img_025.jpg",
+      "sourcePage": 9,
+      "bbox": [
+        562,
+        1204,
+        86,
+        76
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "S8 Floating promo Rs 49 gift"
+    },
+    {
+      "name": "voice_promo_gift_299",
+      "assetPath": "icons/voice/promo_gift_299.png",
+      "drawableRes": "ic_pdf_voice_promo_gift_299",
+      "sourceImage": "img_011.jpg",
+      "sourcePage": 4,
+      "bbox": [
+        1150,
+        756,
+        208,
+        246
+      ],
+      "format": "png",
+      "tintable": false,
+      "usedIn": "Me Floating \u20b9299 gift widget"
+    }
+  ]
+}

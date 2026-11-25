@@ -1,0 +1,571 @@
+# YUKI — Complete UI Redesign Master Specification
+
+**Platform:** Android, Jetpack Compose (existing YUKI app)
+**Reference collection:** 53 screenshots in 3 batches (19 + 19 + 15), all analysed.
+**Companion file:** `YUKI_COMPLETE_UI_IMPLEMENTATION_PROMPT.md` (the executable prompt for a coding agent).
+
+---
+
+## 0. Read this first: evidence limits and how this spec is built
+
+1. **No YUKI source code or YUKI screenshots were supplied.** Everything here comes from the 53 reference images plus your written directive. The cross-check against the real YUKI architecture (Phase 9 requirement) therefore **cannot be completed by me**. It is turned into a mandatory **Step 0 inspection** in the implementation prompt, and §23 is a discovery template rather than a list of invented file names.
+2. **Existence rule (applies to every screen):** a reference element is implemented only if the matching feature already exists in the YUKI repository. If it does not exist, the element is omitted. Nothing is added to match the screenshot.
+3. **Authority split (your rule):** the existing YUKI app is the source of truth for **function**. The screenshots are the source of truth for **appearance**. The brand palette in §4 overrides every colour seen in the screenshots.
+4. **Dimensions** in dp are **approximate (±2 dp)**. They were derived from the screenshots assuming ~1.56 px per dp (612 px wide images from ~1080 px wide originals). The coding agent must treat them as targets, then verify against a real device.
+5. **Conflicts resolved in favour of your latest directive:** the earlier Home idea of a coin balance is dropped because Gold/Coin Wallet is now excluded. The earlier "Games excluded" rule stays.
+6. **Third-party noise to ignore:** custom keyboard skins and font-style chips (R1.10, R1.19, R2.03, R2.14), system status icons, WePlay promotional banners (red-packet toasts in R1.03 and R3.12), and WePlay mascot artwork.
+
+### 0.1 Reference catalogue (all 53)
+
+IDs: `R1.nn` = batch 1, `R2.nn` = batch 2, `R3.nn` = batch 3, in the order the images arrived.
+
+| ID | Screen / state | Notes |
+|----|----------------|-------|
+| R1.01 | Room info sheet (owner view) over room | Overlapping rounded-square room avatar, gear + share icons, Owner chip, green "Online" card |
+| R1.02 | Active room (empty) | Owner seat + 8 empty seats, system card, floating promo icons, bottom bar |
+| R1.03 | Set New Password + number keyboard | External promo banner at top (ignore) |
+| R1.04 | Set New Password (clean) | 4 grey rounded digit boxes |
+| R1.05 | Room Settings list | Rows + toggles |
+| R1.06 | Partner Seat | Two toggles |
+| R1.07 | Room Background selector | Live preview + 4 theme tiles + Save |
+| R1.08 | Announcement editor | Save, hint text |
+| R1.09 | Room reaction/sticker panel | 6-column grid of animated stickers |
+| R1.10 | Room text-input panel | White input bar above keyboard |
+| R1.11 | Room Tag | Helper text + 4 chips + Save |
+| R1.12 | Room Title edit | Input with clear icon + Save |
+| R1.13 | Room with live chat | User message row with badges, system lines |
+| R1.14 | Room tools sheet | Game Entertainment + Room Tools |
+| R1.15 | Voice Room list, Related → Recents | Banner + sub-tabs + rows |
+| R1.16 | Voice Room list, Related → Following | Admin label on avatar |
+| R1.17 | Voice Room list, All | Banner carousel + chip row |
+| R1.18 | Create Voice Room | Title, password, mode tiles, tags, Confirm |
+| R1.19 | Create Voice Room + keyboard | |
+| R2.01 | Me tab (top) | Profile header, shortcut tiles, list |
+| R2.02 | Me tab (scrolled) | Security Center, Settings |
+| R2.03 | Voice Room list, Popular + search dialog | Room ID / User ID tabs |
+| R2.04 | List with floating mini-room pill | Avatar, name, power button |
+| R2.05 | Ranking (VIP) | Reference only |
+| R2.06 | Room music panel | Empty state + controls |
+| R2.07 | Room with "No Songs" chip | |
+| R2.08 | Add Friends | Search, ID, 3 circular actions |
+| R2.09 | Chats list + "+" popup menu | Add Friend, Search Group, Create Group, Scan |
+| R2.10 | Room function menu | Mode row, tags, Room function grid |
+| R2.11 | Room members (Online) sheet | Handle, search, member row |
+| R2.12 | Friends list | Tabs Friends / Group Chat, Edit |
+| R2.13 | New Friends | Added / Add states |
+| R2.14 | Group search | Search + Cancel |
+| R2.15 | Select Friends | Alphabet sections, side index, Confirm |
+| R2.16 | Nearby | Distance + time, "In Voice Room" chip |
+| R2.17 | Moments feed | Post cards, broadcast banner |
+| R2.18 | Discover | Moments row + 3 tiles |
+| R2.19 | QR Scan | Camera, cyan corners, scan line, Album |
+| R3.01 | Settings | Grouped list |
+| R3.02 | Safety Center | 5 illustrated banner cards |
+| R3.03 | Help Center | Search, FAQ, categories, Feedback |
+| R3.04 | Language | English ✓ / Hindi |
+| R3.05 | Account Management | Bind methods, Delete Account |
+| R3.06 | Message Notifications | 3 toggles |
+| R3.07 | Settings (duplicate of R3.01) | Same state |
+| R3.08 | General | Preference, Set Chat Background |
+| R3.09 | Ranking (Popularity) | Reference only |
+| R3.10 | Games-tab header crop | Avatar, coin chip, shortcuts. Only layout idea used |
+| R3.11 | Exit dialog over list with mini-room | |
+| R3.12 | Ranking (Couple) | Reference only |
+| R3.13 | Ranking (Room) | Reference only |
+| R3.14 | Visitors | Summary + purchase CTA |
+| R3.15 | Invite Friends rewards | Reference only (monetised) |
+
+**Uncertain or unclear:** R1.07 theme tiles beyond "Brief" are illustrated art that cannot be reproduced; the central gap in the seat grid (R1.02: column centres ≈ 73/220/391/538 px, uneven) may be intentional or a layout artefact; R2.05/R3.09/R3.12/R3.13 are not on your screen inventory.
+
+---
+
+## 1. Project overview
+YUKI is an existing Android social app (chats, groups, communities, stories, calls, moments, profiles, voice rooms on WebRTC/Firebase). This work is a **UI-only redesign** to match the layout, component styling, hierarchy and feel of the reference app, while keeping YUKI's brand colours and every working function. No backend, schema, rules, auth or WebRTC changes.
+
+## 2. Design philosophy
+1. **Light shell, dark rooms.** White pages and `#F6F6F6` grouped sections for everything except rooms, calls and media viewers.
+2. **One accent.** Cyan `#00CBF8` is the only action colour. Pink and orange are used sparingly as secondary accents.
+3. **Rounded and friendly.** Pill buttons, rounded-square avatars on room lists, circular avatars elsewhere, 12–20 dp corner radii.
+4. **Dense but legible lists.** Left-aligned content, trailing meta/badges, hairline dividers.
+5. **Honest UI.** Every control works or is absent. No fake counts, no placeholder users.
+6. **No reference IP.** No WePlay logo, mascot, stickers, badges, frames, or copy text. YUKI supplies its own assets and wording.
+
+---
+
+## 3. Extracted visual reference analysis (what the 53 images show)
+- **Bottom nav:** 5 tabs, white bar, outline icons in grey; active tab = filled cyan icon (rounded blob shape) + bold black label; red count badges on Chats and Discover; dot badge on Me.
+- **Voice Room list:** large bold header tabs (selected black/bold, unselected grey), search icon + cyan circular "+" button; a banner card (light cyan gradient, avatar, title, subtitle, chevron); underline-style sub-tabs with a small cyan blob indicator; rows with 60 dp rounded-square avatar, name, tag pill, listener count, optional label, trailing badge icons.
+- **Room interior:** charcoal background, rounded title pill top-left, participant-count pill top-right, owner seat large and centred, 2×4 seat grid with thin circular rings and "+" glyphs, translucent dark message cards, bottom bar with circular icon buttons and a pill input.
+- **Room sheets:** white bottom sheets (members, music) with handle; dark translucent sheets (tools, menu, reactions).
+- **Forms/settings:** white rows on `#F6F6F6`, label left, value + chevron right, iOS-like toggles (cyan on, grey off), "Save" text button top-right, 4-box PIN input.
+- **Create room:** close ✕, grey rounded input with clear icon, mode tiles with a selected cyan outline, tag pills with a selected cyan outline, full-width cyan pill CTA anchored at the bottom, an orange text link.
+- **Dialogs:** white rounded card, centred question text, outlined "Cancel" + filled "Confirm" (cyan) side by side.
+- **Chats/friends:** large bold "Chats" title, two header icons, overflow popup menu (white, rounded, 4 items with leading icons), rows with avatar, bold name, grey preview, right-aligned time and red unread badge.
+- **Discover/Moments:** bordered rounded entry rows, 3 square tiles, feed cards with avatar, name, time + visibility, trailing "…", media, action row.
+- **Me/Settings:** profile header over blurred hero, level progress bar, 4 round-icon shortcuts, list rows with leading outline icons.
+- **Scan:** dark camera view, cyan corner brackets, thin scan line, cyan "My QR Code" link, "Album" top-right.
+
+---
+
+## 4. Colour and typography system
+
+### 4.1 Mandatory brand palette (from your directive)
+| Token | HEX | Role |
+|-------|-----|------|
+| `Primary` | **#00CBF8** | Primary buttons, active nav, toggles ON, selected borders, links, indicators |
+| `Background` | **#FFFFFF** | Page background |
+| `BackgroundSecondary` | **#F6F6F6** | Grouped sections, search fields, chips (unselected), input fills |
+| `RoomCharcoal` | **#282830** | Default room background, call/dark surface |
+| `RoomDark` | **#0D1420** | Darker room sheets, menus, bottom bar, immersive viewers |
+| `SecondaryPink` | **#FF618D** | Secondary accent (affection actions, active like) |
+| `SecondaryOrange` | **#FD753B** | Warnings, promo accents, attention text, system label |
+| `TextPrimary` | **#17191F** | Titles and body on light |
+| `TextSecondary` | **#858B96** | Meta, placeholders, inactive icons/labels |
+| `Divider` | **#ECEEF1** | Hairlines |
+
+### 4.2 Supplementary functional tokens (derived; centralise with the above)
+| Token | HEX | Source / reason |
+|-------|-----|-----------------|
+| `PrimaryPressed` | #00A9D1 | Pressed state (~15% darker) |
+| `PrimaryContainer` | #E6FAFE | Selected tile/chip fill (observed light-cyan tint) |
+| `OnPrimary` | #FFFFFF | Observed white label on cyan |
+| `Danger` | #FC4B50 | Measured badge/destructive colour in references |
+| `Success` | #13C565 | Measured online/success colour |
+| `Disabled` | #D9DCE0 | Toggle-off track, disabled fills |
+| `OnDarkPrimary` | #FFFFFF | Text on dark |
+| `OnDarkSecondary` | #FFFFFF @ 60% | Meta on dark |
+| `Scrim` | #000000 @ 60% | Dialog/sheet scrim |
+| `OrangeGradientEnd` | #FD8433 | Optional promo gradient `#FD753B → #FD8433` |
+
+**Do not reintroduce the old Forest Green palette.** Search the code for every old hex/`Color(...)`/XML colour and replace with tokens.
+
+### 4.3 Reference colour → YUKI translation
+| Reference | YUKI |
+|-----------|------|
+| Cyan #00CBF8 | Same (`Primary`) |
+| Gold seat rings and gold system label | Seat rings = `Primary` at 1.5 dp; system label/bell = `SecondaryOrange` |
+| Tag tints (Music blue, Friends red, Chats green, Official teal) | Music → `PrimaryContainer` + `Primary` text; Friends → pink tint `#FFEAF0` + `SecondaryPink` text; Chats → orange tint `#FFF0E9` + `SecondaryOrange` text; Official → `Primary` fill + white text |
+| Themed room art (purple/pink/teal) | Not reproduced. Use existing YUKI room backgrounds or `RoomCharcoal` |
+| Ranking themes (brown, purple, blue, magenta) | Reference only; if built, translate to `RoomDark` gradients with `Primary` and white accents |
+| Orange invite page | Reference only (monetised); if built, `SecondaryOrange` gradient surface |
+| Yellow "banned" banner, golden broadcast banner | `SecondaryOrange` at 12% tint with `SecondaryOrange` text |
+
+### 4.4 Dark Mode (existing feature; preserve)
+No dark-mode screenshots exist. Baseline mapping (derived, needs sign-off): background `RoomDark`, surface `RoomCharcoal`, text `#F2F4F7`, secondary text `#9AA1AD`, divider `#343846`, primary unchanged. Rooms, calls and viewers look identical in both modes.
+
+### 4.5 Typography
+`FontFamily.Default` only.
+| Role | Size | Weight | Use |
+|------|------|--------|-----|
+| Title | 20 sp | Bold | Screen titles, selected header tab |
+| Section | 17 sp | SemiBold | Section headings, unselected header tab, dialog title |
+| Important | 16 sp | SemiBold/Medium | List titles, button labels, input text |
+| Body | 14 sp | Regular | Standard text, previews, settings values |
+| Supporting | 12 sp | Regular | Captions, tag text, hints |
+| Metadata | 11 sp | Medium | Timestamps, badge counts, nav labels |
+Line height = size × 1.35 (body) or × 1.25 (titles). Support font scale to 130% without clipping.
+
+### 4.6 Contrast cautions (calculated)
+White on `#00CBF8` ≈ 1.9 : 1 and `#FD753B` on white ≈ 3 : 1. The reference uses these pairs. Mitigation: white-on-cyan only for **16 sp SemiBold+** button labels; for small cyan text on white use `Primary` only for ≥ 14 sp SemiBold links, otherwise `TextPrimary`. Verify in QA.
+
+---
+
+## 5. Component specifications (all dp approximate)
+
+| Component | Spec |
+|-----------|------|
+| **Primary button** | Height 48–52, full width minus 24 margins at screen bottom, pill, `Primary`, label 16 sp SemiBold white; pressed `PrimaryPressed`; disabled `Disabled` + `TextSecondary`; loading = 20 dp white spinner, width fixed |
+| **Outline button** | Height 44, pill, 1.5 dp `Primary` border, label `Primary` 16 sp; used for Cancel |
+| **Text action** | "Save", "Edit", "Cancel", "Add": 16 sp; enabled `TextPrimary`/`Primary`, disabled `TextSecondary` |
+| **Circular add button** | 32 dp circle `Primary`, white "+" 18 dp |
+| **Inputs** | Fill `BackgroundSecondary`, radius 12 (search: pill), height 44–48, 16 dp horizontal padding, text 16 sp, hint `TextSecondary`, trailing clear icon (16 dp grey circle ✕) when non-empty |
+| **PIN input** | 4 boxes 44 × 56, radius 8, fill `BackgroundSecondary`, 20 dp gap, centred; filled digit 20 sp |
+| **Toggle** | Track 44 × 26, thumb white 22; on `Primary`, off `Disabled` |
+| **Cards** | White, radius 16–20, elevation 0–2 dp or 1 dp `Divider` border |
+| **Banner card** | Height ≈ 104, radius 20, horizontal margin 20, gradient `PrimaryContainer → #FFFFFF`, avatar 52 (radius 14), title 17 sp, subtitle 12 sp `TextSecondary`, trailing chevron, illustration slot right (YUKI-owned) |
+| **Chips (filter)** | Height 32, pill; unselected: text `TextSecondary`; selected: text `TextPrimary` SemiBold with a 3 dp × 14 dp `Primary` indicator beneath (matches reference); horizontal scroll, 20 dp gap |
+| **Tag pill** | Height 20, radius 10, 12 sp, padding 8; colours per §4.3 |
+| **Mode tile** | 112 × 52 (3 per row, 8 gap), radius 8, white, 1 dp `Divider`; selected 1.5 dp `Primary` border + `PrimaryContainer` fill + `Primary` label; icon bottom-right 28 dp |
+| **Tag chip (form)** | Height 36, pill, 1 dp `Divider`; selected 1 dp `Primary` + `Primary` text |
+| **List row** | Height 64–80, horizontal padding 16; avatar leading; title 16 sp `TextPrimary`; subtitle 14 sp `TextSecondary`; trailing meta; pressed `BackgroundSecondary` |
+| **Settings row** | Height 52, white, label 16 sp, trailing value 14 sp `TextSecondary` + chevron 16 dp; groups separated by 8 dp `BackgroundSecondary` gaps; page background `BackgroundSecondary` |
+| **Avatars** | Circle (people) / rounded square radius 16 (rooms); sizes 24, 32, 40, 52, 60, 96; fallback = initials on `PrimaryContainer` |
+| **Badges** | Count: 16 dp min circle `Danger`, 11 sp white, offset top-right; dot: 8 dp `Danger`; presence dot 8 dp `Success` |
+| **Dividers** | 1 dp `Divider`; row dividers inset 16 (80 when avatar-leading) |
+| **Bottom nav** | White, 56 dp + nav-bar inset, top hairline; icons 24, labels 11 sp; inactive `TextSecondary`; active = `Primary` icon + `TextPrimary` Bold label; badges per above |
+| **Top app bar** | 56 dp, white; back chevron 24 left; title 17 sp centred (settings) or 20 sp Bold left (tab roots); trailing text action or icons |
+| **Dialog** | Width ≈ 300, radius 16, padding 24, question 16 sp centred; two equal buttons 44 dp: Cancel outline + Confirm primary; scrim 60% |
+| **Bottom sheet (light)** | White, top radius 20, handle 36 × 4 `Divider`, max height 90% |
+| **Bottom sheet (dark)** | `RoomDark` @ 95%, top radius 16, text white, secondary white 60% |
+| **Popup menu** | White, radius 12, elevation 8, rows 48 with 24 dp leading icon, 16 sp label, anchored below "+", max 4–6 items |
+| **Toast** | `#000` @ 80%, radius 12, 14 sp white, 16/10 padding, 2.5 s |
+| **Loaders** | Spinner 24–32 dp `Primary`; blocking: dark rounded square with text only during real requests; list: skeleton blocks `BackgroundSecondary` |
+| **FAB (music "CHOOSE")** | 56 dp circle, `Primary` gradient to `#4BBFFE` allowed, icon + label 11 sp white |
+
+---
+
+## 6. Navigation architecture
+```mermaid
+flowchart TD
+  ROOT["Main shell with bottom nav"] --> HOME["Home - replaces Calls"]
+  ROOT --> VR["Voice Rooms"]
+  ROOT --> CH["Chats"]
+  ROOT --> DI["Discover - only if tab exists"]
+  ROOT --> ME["Me / Profile - only if tab exists"]
+  HOME --> CALLS["Calls entry: call history, audio, video"]
+  VR --> ROOMIN["Active room"]
+  CH --> CONV["Conversation"]
+  CONV --> CALLSTART["Start audio/video call"]
+```
+- **Tab composition:** keep every existing tab except **Calls → Home**, in the same slot unless the repo shows a reason not to. Final tab set and order are **a Step 0 finding** (YUKI tab list unseen).
+- **Calls preservation:** all call routes, APIs, WebRTC and permissions stay untouched. Entry points after the swap (verify each exists before wiring): (a) phone/video icons in conversation and profile headers; (b) a "Calls" shortcut on Home that opens the existing call history; (c) the existing incoming-call full-screen flow.
+- **Back stack:** root tabs preserve state; back from a tab root exits (reference shows a "tap again to exit" toast; implement only if YUKI already has exit-confirm behaviour).
+- **Bottom nav hides:** inside rooms, calls, story viewer, camera, image viewer, and conversation screens (as YUKI currently does).
+
+---
+
+## 7. Full-screen and edge-to-edge requirements
+Use `enableEdgeToEdge()` (or `WindowCompat.setDecorFitsSystemWindows(window, false)`), `WindowInsets` APIs (`statusBars`, `navigationBars`, `ime`, `displayCutout`), `Modifier.windowInsetsPadding`/`imePadding`, and the insets controller for icon appearance. Never hide system bars globally.
+
+| Screen class | Status bar | Nav bar | Behaviour |
+|--------------|-----------|---------|-----------|
+| Normal screens (lists, settings, forms) | Transparent, dark icons | Transparent (gesture) or `Background`, dark icons | Content drawn behind bars; top app bar pads status inset; scrolling lists pad bottom inset |
+| Voice Room | Transparent, **light icons** | `RoomDark`, light icons | Charcoal fills full height including under bars; bottom bar uses `navigationBarsPadding` + `imePadding` |
+| Audio/video call | Transparent, light icons | Transparent, light icons | Full-height dark; video fills the screen; controls pad bars/cutout |
+| Story viewer, image viewer, camera, QR scanner | Immersive: bars hidden, transient on swipe | Hidden, transient | Restore on exit; handle cutout with `displayCutout` padding |
+| Dialogs/sheets | Bars unchanged | | Sheets respect nav inset |
+| Keyboard | | | `imePadding`; sticky CTAs rise above keyboard |
+Cutouts, gesture nav, 3-button nav, small (360 dp) and large (≥ 600 dp) widths: content max width 600 dp, centred on tablets. Portrait only unless YUKI already supports landscape.
+
+---
+
+## 8. Interaction mapping
+Existing function powers every action. "Inferred" = not visible in the image; verify in code.
+
+| Screen | Component | Tap action | Destination / operation | Powered by | States |
+|--------|-----------|-----------|-------------------------|------------|--------|
+| Voice list | Header tab Related/All/Popular | Switch tab | Same screen | existing room list queries (verify) | loading skeleton, empty ("No rooms found" style), error + retry |
+| Voice list | Search icon | Open search dialog | Room ID / User ID dialog (R2.03) | existing search, inferred | loading, not found |
+| Voice list | Cyan "+" and banner | Open Create Room | R1.18 | existing create flow | |
+| Voice list | Room row | Join | Active room | existing join logic, password prompt if locked | joining spinner, full/locked error |
+| Voice list | Mini-room pill | Return to room / power icon = leave | Exit dialog (R3.11) | existing Mini Player | |
+| Create room | Confirm | Create | Active room as owner | existing creation | button loading, validation error |
+| Create room | Mode tile / tag chip / password toggle | Select / toggle | Local form state | existing fields only | |
+| Room | Back | Minimise or leave per existing behaviour | List / Mini Player | existing | |
+| Room | Title pill / count pill | Open Room info / Members | Sheets R1.01 / R2.11 | existing | |
+| Room | "…" | Room function menu (R2.10) | Invite, Report, Exit, Settings | existing, per feature | |
+| Room | Empty seat "+" | Take / request seat | Seat action | existing seat logic | |
+| Room | Mic toggle / speaker toggle | Real mic/mute state change | Audio engine | existing | muted, unavailable, permission-denied |
+| Room | Input / emoji / media | Send message | Existing room chat | existing, if present | send failed |
+| Room | Grid icon | Tools sheet | Only existing tools | existing | |
+| Room settings | Title/Announcement/Tag/Background rows | Edit screens (R1.12/08/11/07) with Save | Persist via existing room update | existing | saving, error toast |
+| Room settings | Ban toggles, Password | Toggle; Password → PIN screen | Existing moderation fields | existing | |
+| Chats | "+" | Popup (Add Friend, Search Group, Create Group, Scan) | Existing screens | existing | |
+| Chats | Row | Open conversation | | existing | |
+| Friends | Tabs, Edit, New Friends, Add / Added | Existing contact actions | | existing | |
+| Discover | Moments entry, tiles | Open Moments / existing destinations only | | existing | |
+| Moments | Bell, camera, like, comment, share, "…" | Existing actions | | existing | |
+| Me / Profile | Header, rows | Navigate to existing destinations | | existing | |
+| Settings | Rows | Open existing sub-screens | | existing | |
+| Settings | Log Out | Confirm dialog then existing sign-out | | existing auth | |
+| Scanner | Album, My QR Code | Existing QR flows | | existing | permission denied |
+No interaction in the references may be wired to a new backend call.
+
+---
+
+## 9. User flows
+```mermaid
+flowchart TD
+  A["Voice Rooms list"] --> B{"Action"}
+  B -->|"Tap room"| C["Join room"]
+  B -->|"Create"| D["Create Room form"]
+  D --> E["Confirm - room created via existing logic"]
+  E --> F["Active room as owner"]
+  C --> F
+  F --> G["Room function menu"]
+  G --> H["Settings"]
+  H --> I["Title / Announcement / Tag / Background / Password / bans"]
+  G --> J["Exit dialog"]
+  J -->|"Confirm"| A
+  F -->|"Back"| K["Mini player pill"]
+  K --> A
+```
+```mermaid
+flowchart TD
+  CH["Chats"] --> PLUS["Plus menu"]
+  PLUS --> AF["Add Friend"]
+  PLUS --> SG["Search Group"]
+  PLUS --> CG["Create Group - Select Friends"]
+  PLUS --> SC["Scan"]
+  AF --> QR["My QR / Scan / Invite"]
+  CH --> FR["Friends list: Friends and Group Chat tabs"]
+  FR --> NF["New Friends"]
+```
+```mermaid
+flowchart TD
+  ME["Me"] --> SET["Settings"]
+  SET --> ACC["Account"]
+  SET --> NOT["Notifications"]
+  SET --> PRI["Privacy"]
+  SET --> GEN["General / Chat background"]
+  SET --> LOG["Log out dialog"]
+  ME --> HELP["Help Center"]
+  ME --> LANG["Language"]
+  ME --> VIS["Visitors"]
+```
+
+---
+
+## 10. Screen-by-screen specifications
+
+**Standard layout defaults** (referenced below as *Std*): page `Background`; status/nav inset handled per §7; screen margin 16 dp; top app bar §5; text per §4.5; dividers `Divider`; empty/loading/error per §16. **Ref = reference IDs. "NO REF" = no screenshot; apply Std + components, keep existing layout and functions.**
+
+### 10.1 Splash — NO REF
+Full-screen `Background`, centred existing YUKI logo, edge-to-edge, system bars transparent. Loading: none beyond existing. Error: existing behaviour.
+
+### 10.2 Authentication — NO REF
+Keep existing flows including Google Sign-In. Apply: `Background`, title 20 sp, inputs §5, primary button 52 dp at the bottom, secondary links `Primary`. Error text 12 sp `Danger`. Keyboard: `imePadding`.
+*Reference hint:* R3.05 shows Account Management (bind phone/Google). Only existing methods are shown; the "Get 25 Gold" text and Facebook/Twitter/Passkey rows are omitted unless YUKI supports them without gold.
+
+### 10.3 Home — PARTIAL REF (R3.10 header crop only; no Home screenshots in the 53)
+**Do not invent Home content.** Container spec: top header row (avatar 44 → opens own Profile; right-aligned existing shortcuts), a row of up to 3 circular-ring shortcut tiles (72 dp tile with 56 dp icon, 12 sp label) chosen only from existing destinations (e.g. Friends/Contacts, Scan QR, Calls history, Voice Rooms), then sections built from real data. **Excluded:** coin chip, "+" top-up, Tasks, Ranking, Events, Games section, reward widgets. Final composition awaits your Home screenshots. States: skeleton, empty ("nothing yet" with real action), error with retry.
+
+### 10.4 Voice Room Discovery — Ref R1.15, R1.16, R1.17, R2.03, R2.04, R3.11
+**Layout:** header row (tabs Related / All / Popular; selected 20 sp Bold `TextPrimary`, others 17 sp Medium `TextSecondary`), right: search icon 24 and 32 dp cyan "+". **Related:** banner card then sub-tabs Recents / I joined / Following (selected Bold with cyan indicator). **All:** optional banner/carousel only if YUKI has promos (otherwise none), then chip row. **Popular:** Events/Popular sections only if existing.
+**Row:** 60 dp rounded-square avatar (radius 16), name 16 sp (single line, ellipsis), second line tag pill + listener icon + count + optional label; trailing badge icons **only if YUKI has equivalents**; "Admin" label as bottom overlay on avatar when the user is admin (white 11 sp on `Primary`). Offline rooms show "Offline" `TextSecondary`.
+**Floating mini-room pill:** 44 dp tall, white, shadow 4, radius 22, avatar 32, room name 14 sp italic-free, trailing 32 dp `Primary` power button; draggable along screen edges; tap = return to room; power = Exit dialog.
+**Excluded:** gift-pack/lucky-bag/reward floaters, "Beast Wars"-style game banners, "PK" labels unless YUKI has PK.
+**Full-screen:** Normal. **States:** skeleton rows; empty "No rooms found" with YUKI illustration; error retry.
+
+### 10.5 Create Voice Room — Ref R1.18, R1.19
+✕ (24) top-left, title "Create Voice Room" 17 sp SemiBold centred; name input (fill `BackgroundSecondary`, radius 12, h 48, clear icon); "Password" row with toggle; "Room mode" label 12 sp `TextSecondary` then tiles (3 per row) **only for modes YUKI supports** (Games mode is excluded); "Select Room Tag" label then tag chips **only existing tags**; orange text link "Create Advanced Voice Room ›" **only if YUKI has an advanced tier** (otherwise omitted; no subscription is introduced); Confirm button pinned to bottom with `navigationBarsPadding` + `imePadding`.
+Validation: title required (error 12 sp `Danger`). Loading: button spinner. Error: toast with real reason.
+
+### 10.6 Active Voice Room — Ref R1.02, R1.09, R1.10, R1.13, R2.06, R2.07, R2.10, R2.11, R1.14
+See **§11** (detailed).
+
+### 10.7 Room Information — Ref R1.01, R2.11
+Light bottom sheet over room, top radius 20, handle; room avatar 60 dp rounded square overlapping the sheet top by 24 dp; right icons 36 dp circles `BackgroundSecondary` (gear only for owner/admin, share); name 20 sp Bold; "ID: …" 12 sp `TextSecondary` with copy icon; owner/admin chips (avatar 52, name 14 sp, role pill `SecondaryOrange` tint); **Online card** (full width, height 72, radius 12, `PrimaryContainer` tint instead of green, label 14 sp, count 20 sp Bold `Primary`, chevron) opens Members; "Announcement" section label 14 sp `TextSecondary` with text below; bottom "Joined"/"Join" button state only if applicable.
+
+### 10.8 Room Members — Ref R2.11
+Light sheet, title "Online N" 17 sp SemiBold, trailing manage icon (admin only), search pill "Search Nickname or ID", rows: avatar 44, role chips, name 16 sp, gender icon only if YUKI shows gender. Empty: "No one found". Loading skeleton.
+
+### 10.9 Room Settings — Ref R1.05, R1.06, R1.07, R1.08, R1.11, R1.12, R1.03/R1.04
+Top app bar "Settings" (17 sp centred) on `BackgroundSecondary`; group 1: Title (value), Announcement, Room Mode (value), Room Tag (value; "unselected" shown as `TextSecondary` if empty), Room Background (value); group 2: Partner Seat (value) **only if YUKI has it**; group 3: Ban Text Chatting, Ban Photo Chatting (toggles; "Ban Red Packet" omitted); group 4: Password toggle → PIN screen.
+Edit screens: back + title + "Save" (disabled until changed). **Title** (R1.12): single input with clear. **Announcement** (R1.08): multiline, hint "Enter content in the announcement", helper `TextSecondary` 14 sp. **Room Tag** (R1.11): helper text centred 14 sp then chips. **Room Background** (R1.07): live preview card (rounded 16, scaled-down real room render, not a screenshot image), theme tiles row (80 × 80, radius 12, label below, selected = 2 dp `Primary` border + `Primary` label) listing **only existing backgrounds**; Save top-right. **PIN** (R1.04): title "Set New Password", label "Enter Password" 16 sp centred, 4 boxes, system numeric keyboard; saves on 4th digit via existing logic.
+All changes persist through existing room-update code, and the room shows existing system lines (e.g. "Owner enabled Text Chat").
+
+### 10.10 Room Dialogs — Ref R3.11, R2.10
+Exit confirm (§5 dialog, text "Exit from the room?"). Report room, password prompt for locked rooms, kicked/banned notice use the same dialog. Destructive confirms use `Danger` Confirm.
+
+### 10.11 Chats List — Ref R2.09
+Large title "Chats" 20 sp Bold left; right header icons 24 (friends list, "+") ; popup menu (§5) with Add Friend, Search Group, Create Group, Scan (only existing). Rows 72 dp: avatar 48 circle with unread dot/badge at top-right, name 16 sp, preview 14 sp `TextSecondary` (1 line), time 11 sp `TextSecondary` top-right, unread count badge, muted icon 16 dp `TextSecondary`, "In Voice Room" chip (`PrimaryContainer`, `Primary` text, 11 sp) only if YUKI presence exists. Hidden chats stay hidden. Empty: "No conversations yet" + "Start a chat" button. Skeleton while loading.
+
+### 10.12 Individual Conversation — NO REF
+Std. Top bar: back, avatar 32, name 17 sp, subtitle presence 12 sp, trailing existing call icons. Background `Background` (or existing chat wallpaper; R3.08 shows a "Set Chat Background" setting, so keep wallpaper support). Bubbles: outgoing `Primary` fill with white 14 sp text; incoming `BackgroundSecondary` with `TextPrimary`; radius 16 with 4 on the sender-side bottom corner; max width 78%; time 11 sp inside/under; 8 dp between messages, 2 dp within a sender run. Input bar: pill `BackgroundSecondary`, h 44, leading attach icon, trailing emoji, send button `Primary` circle 40. Preserve all existing message types, reactions, receipts, replies, hidden-chat and lock behaviour. States: loading older messages spinner, empty ("Say hi"), send-failed row with retry.
+
+### 10.13 Group Conversation — NO REF
+Same as 10.12 plus sender name 12 sp `Primary` above incoming bubbles and member count in the header. Group creation: see 10.34.
+
+### 10.14 Community — NO REF
+Std list/detail restyle (rows §5, header with banner image area, join/leave button primary/outline). Keep all existing sections.
+
+### 10.15–10.17 Stories, Story Viewer, Story Creator — NO REF
+Story ring (avatar 64 with 2 dp `Primary` ring when unseen, `Divider` when seen). Viewer: full-screen immersive `#000`, progress segments 2 dp white 40%/100%, close and menu icons white, reply bar pill white 12% on dark. Creator: full-screen dark camera/canvas, `Primary` publish button. Preserve all existing capabilities and permissions.
+
+### 10.18 Calls List — NO REF
+Std list rows 64 dp; call-type icon, missed calls in `Danger`, trailing call-back icon 24 `Primary`. Reached via the Home shortcut or the existing route (see §6). Empty: "No calls yet".
+
+### 10.19 Audio Call / 10.20 Video Call — NO REF
+Full-screen `RoomCharcoal`→`RoomDark` gradient (audio) or video fill; caller avatar 96 centred, name 20 sp white, status 14 sp `OnDarkSecondary`; controls row: 64 dp circles `#FFFFFF` @ 16% (mute, speaker, camera), end-call `Danger`, accept `Success`/`Primary`. Own preview 96 × 128 radius 12. **Do not modify call logic**; only presentation.
+
+### 10.21 Moments Feed — Ref R2.17
+Top bar: back, title "Moments" 17 sp, trailing bell (badge) and camera icons. Post card: white, padding 16, avatar 44 (ring for premium/frames omitted), name 16 sp SemiBold, time 12 sp + visibility ("Only Me" with lock 12 dp), "…" trailing; text 14 sp; media full width radius 12 (video with centred ▶ pill); action row: like (heart `TextSecondary`, active `SecondaryPink`), comment, share, counts 12 sp; shared-room card: `BackgroundSecondary`, radius 12. 8 dp `BackgroundSecondary` gaps between posts. Broadcast banner only if YUKI has broadcasts. Skeleton, empty "No moments yet", error retry.
+
+### 10.22 Moment Composer — NO REF in the 53 (earlier Phase 2 recording documented the flow)
+Top: ✕, "Post" text button (disabled until content); multiline input 16 sp ("What's on your mind?" is reference wording; use YUKI's existing string); add-media dashed tile 96 dp, radius 12, `Divider` dashed; tool row; visibility selector pill. Blocking "Uploading…"/"Posting…" loaders only during real work.
+
+### 10.23 Camera Moments / 10.24 Saved Moments — NO REF
+Camera: full-screen dark, white controls, `Primary` shutter ring. Saved: grid of thumbnails 3 columns, 2 dp gaps.
+
+### 10.25 Own Profile / 10.26 Other Profile — NO REF in the 53 (R2.01 shows the Me header)
+Me header (R2.01): hero-blur background, avatar 80 rounded square radius 20, name 20 sp Bold, level/progress **only if YUKI has levels**, chevron to own profile. Shortcut tiles: only existing features (VIP/Shop/PLAY Show/My Home are excluded). List rows (R2.01/R2.02): leading 24 dp outline icon `TextPrimary`, label 16 sp, trailing chevron/value, group dividers 1 dp inset 56. Own and other profile pages: hero image header with gradient scrim, name 20 sp Bold, ID 12 sp with copy, Moments strip, bio, bottom action pair: **Chat** (`Primary`) and a secondary (`SecondaryPink`) only for an existing action (e.g. Follow/Add); no Gift Wall/BFF/Guard/Family. Banned state banner per §4.3.
+
+### 10.27 Edit Profile — NO REF
+Grouped rows (like Settings) with trailing value; avatar thumbnail 40 on the first row; confirm dialog for restricted edits.
+
+### 10.28 Contacts — Ref R2.12
+Top: back, tab pair **Friends / Group Chat** (selected Bold with 3 dp × 16 dp `Primary` underline), "Edit" text action right. Search pill. "New Friends" row (leading 40 dp circle `PrimaryContainer` with person-add icon, chevron). Alphabetical list, avatar 40, name 16 sp (name colour `TextPrimary`; the reference's orange names indicate special users — omit unless YUKI has such state), optional side alphabet index 11 sp `TextSecondary`.
+
+### 10.29 Add Contact — Ref R2.08
+Back + title; search pill "Search User ID" (leading search icon); own ID line 12 sp `TextSecondary` with copy icon, centred; three action circles (72 dp, `BackgroundSecondary`, 28 dp icon `TextPrimary`) with labels 14 sp: My QR Code, Scan to add, Invite Friends (only existing). 
+
+### 10.30 Visitors — Ref R3.14
+Light gradient header (white → `PrimaryContainer`), greeting 17 sp, three overlapping avatars 56, summary text 14 sp with numbers in `Primary` / `SecondaryOrange` tint chips **using real counts**. **Remove the "Buy a Visitor Notebook" paywall button.** Show the real visitor list below with rows §5. Empty: "No visitors yet".
+
+### 10.31 Member Preview — NO REF
+Light bottom sheet card: avatar 64, name, key actions (Chat, View profile); existing actions only.
+
+### 10.32 QR Profile / 10.33 QR Scanner — Ref R2.19 (scanner), R2.08 (entry)
+Scanner: full-screen dark (`#000` camera), top bar transparent white icons, title "Scan" 17 sp, "Album" 16 sp right; viewfinder 270 dp square centred with 4 `Primary` corner brackets (3 dp, 24 dp long), animated 1 dp `Primary` scan line, "My QR Code" 14 sp `Primary` link below. Permission-denied state: explanatory text + "Open settings" button. QR Profile: white card, QR centred 240 dp, avatar + name above, Save/Share actions existing.
+
+### 10.34 New Group / 10.35 New Community — Ref R2.15 (member picker)
+Select Friends: top bar back, title, "Confirm" pill (disabled `BackgroundSecondary`/`TextSecondary`; enabled `Primary` white), search pill, alphabetical sections (letter 12 sp `TextSecondary`), rows with a 24 dp checkbox circle (selected = `Primary` fill + white check), avatar 44, name; side index; selected count in the button label when > 0.
+
+### 10.36 Privacy and Security Hub / 10.37 Privacy Options / 10.38 App Lock / 10.39 Hidden Chats — Ref R3.02 (style only)
+Hub: grouped Settings rows. If YUKI has educational safety content, banner cards radius 16, height ≈ 100, gradient fills from the palette (cyan, orange, charcoal) with YUKI-owned illustrations; otherwise omit. App Lock: PIN boxes per §10.9 and biometric prompt unchanged. Hidden Chats: standard list; preserve locking behaviour.
+
+### 10.40 Settings — Ref R3.01 (R3.07 duplicate), R3.05, R3.06, R3.08, R3.04
+Page `BackgroundSecondary`, groups of white rows (§5). Rows seen: Account Management (value "Low account security" in `SecondaryOrange` **only if YUKI computes such a state**), Message Notification, Privacy, General, Clear Cache, Quick Repair, Test Network, Upload log, About Us (version value), Switch Account and Log Out as full-width white centred buttons (Log Out text `TextPrimary`; confirm dialog). **Keep only rows that exist in YUKI** (e.g. Quick Repair/Test Network/Upload log likely do not).
+- *Account Management (R3.05):* info banner (`PrimaryContainer`, `Primary` text 14 sp), Phone row with masked value, "Bind other accounts" label with only existing methods, Delete Account row. "Unbound" labels `SecondaryOrange`.
+- *Message Notifications (R3.06):* three toggles (Notify, Sound, Vibration) on `BackgroundSecondary` page.
+- *General (R3.08):* Preference, Set Chat Background rows.
+- *Language (R3.04):* single-select list, selected row shows cyan check 20 dp at right; page `BackgroundSecondary`. Only languages YUKI supports.
+
+### 10.41 Appearance, 10.42 Notifications, 10.43 Storage — NO REF
+Settings-row pattern; Appearance holds the existing Dark Mode switch/selector; Storage shows real sizes and a Clear action with confirm dialog.
+
+### 10.44 Help — Ref R3.03
+Back + title; search pill "Search Your Problems"; FAQ rows 56 dp with 28 dp circular `Primary` "?" leading icon (white), question 14 sp (2 lines max), trailing chevron; bottom 2×3 category grid (each cell 56 dp: 28 dp tinted icon + label 14 sp), pressed/selected cell `BackgroundSecondary`; centred "Feedback" text button `Primary`. Content comes from existing help data only.
+
+### 10.45 Legal Documents / 10.46 Other Settings — NO REF
+Standard document viewer: top bar + scrolling text 14 sp, 16 dp margins.
+
+### 10.47 Dialogs, sheets, menus, loading, empty, error states
+See §15 and §16.
+
+---
+
+## 11. Voice Room detailed redesign (Ref R1.02, R1.09, R1.10, R1.13, R1.14, R2.06, R2.07, R2.10, R2.11)
+
+**Backdrop:** `RoomCharcoal` (#282830) full-bleed including behind system bars; optional existing room backgrounds replace it; add a 24% black gradient (top and bottom 160 dp) behind text for legibility.
+
+**Top bar (inside status inset):**
+- Back chevron 24 white at x=16.
+- Title pill (left, after back): height ≈ 34, radius 17, fill `#000` @ 40%, two lines: room name 14 sp SemiBold white (italic only if the user's font style is italic in data), ID 11 sp `OnDarkSecondary`; max width 60%.
+- Right: participant-count pill (height 30, min width 36, radius 15, fill black 40%, 12 sp white), then "…" icon 24 white.
+
+**Owner seat:** avatar 92 dp circle centred at top (y ≈ 150 dp below the bar), 2 dp `Primary` ring, name 14 sp SemiBold white below; optional frame art is YUKI-owned; Owner role chip (`SecondaryOrange` tint + icon) next to name if YUKI has roles.
+
+**Seat grid:** 2 rows × 4 columns, 52 dp circles, row gap ≈ 44 dp, equal-width columns (the reference shows an uneven centre gap; reproduce equal columns unless you confirm otherwise). Empty seat: 1.5 dp `Primary` ring + white 60% "+" 24; locked seat: `#000` @ 40% fill + lock icon; occupied: avatar fill, name 12 sp below (max 8 chars), mic-on badge (16 dp `Success`/`Primary` circle with mic) bottom-right, **speaking:** two animated cyan rings (scale 1.0→1.25, alpha 0.6→0, 1.2 s loop). Seat count follows the existing room model (do not force 8). Seat-tap behaviour: existing logic (take seat, invite, mute, remove) with a dark action sheet.
+
+**Chat area:** between the grid and the bottom bar, scrollable, bottom-anchored. System message card: fill `#000` @ 30%, radius 8, padding 12/10, bell icon 14 `SecondaryOrange` + "system:" `SecondaryOrange` 14 sp SemiBold, body 14 sp white, link text `OnDarkSecondary`. User message: row with avatar 24, optional badges (only existing), name 14 sp `OnDarkSecondary`/colour-coded, bubble fill white @ 10%, radius 8, text 14 sp white, 4 dp between name row and bubble, 8 dp between messages. "New messages" pill `Primary` when scrolled up.
+
+**Announcement:** first card pinned at the top of chat, same style as system card with title "Announcement".
+
+**Right-edge chips:** "No Songs"/now-playing chip: height 36, radius 18 on the left side only, fill black 40%, music icon 20 + 12 sp white label, anchored at the right edge below the top bar; shown only if YUKI has music. Floating promo icons from the reference (PK, building, gifts) are **not built**.
+
+**Bottom bar:** container `RoomDark`, height 56 + `navigationBarsPadding`, horizontal padding 12, items spaced 8: speaker toggle (36 dp circle, fill white 12%, icon white; muted = slash), mic toggle (same; active `Primary` fill), input pill (height 40, radius 20, fill white 12%, hint "Type…" 14 sp `OnDarkSecondary`), emoji (36), then only existing extras (gift/media), then grid/tools icon (36). Disabled text chat: input shows existing disabled message, greyed.
+
+**Input expansion (R1.10):** on focus the bar becomes a white strip (height 52): leading image icon, pill input `BackgroundSecondary`, trailing emoji; sits above the IME via `imePadding`.
+
+**Reaction panel (R1.09):** dark sheet `RoomDark` @ 95%, height ≈ 280, 6 columns, each cell 56 dp icon + 12 sp white label. **YUKI must use its own reactions/emoji assets**; if YUKI has none, omit the panel (use the system emoji keyboard).
+
+**Tools sheet (R1.14):** dark sheet; only existing tools. **Excluded:** Red Packets, Draw, Big Winner, Bingo, Lucky Number, Business Life, Inventory, Lottery, Scoreboard. Remaining likely candidates (verify existence): Music, Sound Effect, Invite. Grid of 5 per row, icon 40 dp tile (radius 12, fill white 8%, line icon `Primary`/white), label 12 sp white, section title 12 sp `OnDarkSecondary`.
+
+**Room function menu (R2.10):** drops from the top bar as a dark panel (`RoomDark` @ 96%, bottom radius 20): "Room mode" label, mode tiles (selected fill white 10%), tag chips (1 dp white 24% border, pill, 14 sp), "Room function" label, 4-per-row grid: Invite Friends, Gift Sounds (only if exists), Report Room, Exit, Settings (owner/admin). Dismiss by tapping scrim or back.
+
+**Music panel (R2.06):** if existing: white sheet, top radius 20, header "N songs ordered" (N in `Primary`) with ✕; empty state 96 dp illustration + "No song ordered" 16 sp `TextSecondary`; transport row (5 × 56 dp rounded squares fill `BackgroundSecondary`, `Primary` icons, disabled opacity 40%); progress bar 2 dp `Divider`/`Primary`, times 14 sp `Primary`; CHOOSE FAB 64 dp bottom-right. **Do not add a queue backend**; if YUKI has no queue, show only what exists.
+
+**Room states:** joining (centred spinner on charcoal), room closed / owner away (info card with action "Leave" and existing recommendations only), mic permission denied (inline banner with "Open settings"), muted by admin (mic toggle disabled with tooltip), reconnecting (top banner `SecondaryOrange`), kicked/banned (dialog), empty chat, send failed.
+**Mini player:** when leaving via back, the existing Mini Player appears (§10.4 pill) and the audio session continues.
+**Full-screen behaviour:** §7 Voice Room row; screen stays awake only if YUKI already sets it.
+
+---
+
+## 12. Chat and calling redesign (summary)
+Chats list, conversation, groups, friends and calls follow §10.11–10.13, 10.18–10.20, 10.28–10.29. Calling UI is presentation-only; the Home tab does not alter call routing.
+
+## 13. Home screen specification
+See §10.3. Final layout is pending your Home screenshots; the shortcuts container, header, and exclusions are defined. No game sections, no coin chip.
+
+## 14. Profile and Moments redesign (summary)
+See §10.21–10.27.
+
+## 15. Dialog and bottom-sheet specifications
+| Element | Spec |
+|---------|------|
+| Confirm dialog | §5; ≤ 2 lines of text; Cancel left, Confirm right; destructive variant uses `Danger` |
+| Input dialog (R2.03) | Tabs Room ID / User ID (underline `Primary`, 16 sp), pill input, Cancel + Confirm; search triggers existing lookup |
+| Action sheet (light) | Rows 56 dp, divider, Cancel row separated by 8 dp `BackgroundSecondary` |
+| Popup menu | §5, appears with 150 ms fade+scale from the anchor |
+| Light sheet | §5; drag to dismiss; keyboard-aware |
+| Dark sheet | §5; used only in rooms |
+| Permission rationale | Dialog with icon 40, 17 sp title, 14 sp body, "Not now" outline + "Allow" primary |
+
+## 16. Loading, empty and error states
+| State | Spec |
+|-------|------|
+| Loading (lists) | 6–8 skeleton rows (`BackgroundSecondary` blocks, 1.2 s shimmer) |
+| Loading (action) | Button spinner or blocking small dark loader only while a real request runs |
+| Empty | Centred YUKI illustration 120 dp (existing asset or a simple vector in palette), 16 sp SemiBold title, 14 sp `TextSecondary` explanation, optional primary action |
+| Error | Same layout with "Try again" outline button; toast for transient errors; never show success on failure |
+| Offline | Banner under the top bar: `SecondaryOrange` tint, 14 sp text, dismisses on reconnect |
+| Permission denied | Inline explanation + "Open settings" |
+
+## 17. Animation and transition specifications
+Tab content crossfade 200 ms; screen push/pop slide 250 ms `FastOutSlowIn`; dialog scale 0.92→1 + fade 150 ms; sheet slide-up 250 ms; toggle thumb 150 ms; press ripple (bounded) on rows; chip indicator slides 200 ms; speaking rings 1.2 s loop; scan line 2 s loop; skeleton shimmer 1.2 s. Respect system "remove animations" (set durations to 0).
+
+## 18. Responsive behaviour
+Width classes: compact (< 600 dp) as specified; medium/expanded: centre content at max 600 dp, keep bottom nav. Small heights: seat grid scrolls with chat region, bottom bar fixed. Font scale up to 130%: allow two-line titles, avoid fixed heights on text containers. Large cutouts handled by insets.
+
+## 19. Accessibility requirements
+Touch targets ≥ 48 dp; `contentDescription` on every icon button; role semantics for toggles/tabs; TalkBack order top→bottom; contrast per §4.6 with the cyan exceptions documented; focus rings for keyboard; no colour-only status (badges carry numbers/text); announce toasts via live regions; reduce-motion support.
+
+## 20. Existing functionality preservation
+Preserve: authentication and Google Sign-In, chats, group chats, communities, stories, calls (voice/video), moments, profile, contacts, visitors, QR profile and scanner, privacy and security, hidden chats, app lock, dark mode, voice rooms, room creation and settings, WebRTC, audio engine, Mini Player, Firebase integrations. **Do not modify** Firebase schema, Firestore rules, auth logic, backend APIs, database structure, WebRTC architecture, business logic or repository behaviour. UI layers may only bind to existing view-model state; if a design needs new state, stop and report.
+
+## 21. Unsupported feature exclusions
+Do **not** add: Gold/Coin wallet or balances, coin purchases (including the "Buy Gold" sheet and "Buy a Visitor Notebook"), VIP subscriptions (and VIP Center), gift-currency ledger, BFF slots, Guard ranking, Family/Church modules, Parental Control mode, music queue backend, Red Packets, Draw, Bingo, Lottery, Scoreboard. Also not built: Shop, PLAY Show, My Home, Tasks, Events, Rankings, reward/lucky-bag widgets, Invite-for-rewards page, Games room mode and Games tab. Any element in a reference depending on these is removed from the YUKI screen without leaving a placeholder.
+
+## 22. Implementation architecture
+1. **Theme layer** (existing theme system): `YukiColors`, `YukiTypography` (FontFamily.Default), `YukiShapes`, `YukiSpacing`, `YukiElevation`, light and dark schemes; all hard-coded colours removed.
+2. **Component library** (reusable composables): `YukiTopBar`, `YukiBottomNav`, `YukiPrimaryButton`, `YukiOutlineButton`, `YukiTextAction`, `YukiTextField`, `YukiSearchField`, `YukiPinField`, `YukiToggleRow`, `YukiSettingsRow`, `YukiSettingsGroup`, `YukiListRow`, `YukiAvatar`, `YukiBadge`, `YukiTagPill`, `YukiFilterChipRow`, `YukiHeaderTabs`, `YukiUnderlineTabs`, `YukiModeTile`, `YukiBannerCard`, `YukiDialog`, `YukiBottomSheet`, `YukiDarkSheet`, `YukiPopupMenu`, `YukiToast`, `YukiLoader`, `YukiSkeleton`, `YukiEmptyState`, `YukiErrorState`, `YukiOfflineBanner`, `RoomSeat`, `RoomSystemMessage`, `RoomBottomBar`, `MiniRoomPill`, `ScannerViewfinder`.
+3. **Screen layer:** restyle each existing screen composable in place, replacing bespoke styling with the shared components; keep ViewModels, repositories, navigation graph IDs and routes.
+4. **System bars:** a single helper for edge-to-edge and per-screen appearance.
+5. **Navigation:** change only the bottom-nav destination list (Calls → Home) and add the Home destination.
+
+## 23. File-by-file modification plan (discovery template)
+Because the repository was not provided, the exact paths are unknown. The coding agent fills this table in Step 0 and returns it before editing.
+| Category | What to find | Change allowed |
+|----------|--------------|----------------|
+| Theme | Color/Type/Shape/Theme files, XML themes, `colors.xml` | Replace palette with tokens; remove Forest Green |
+| Navigation | NavHost, bottom nav composable, route constants | Swap Calls tab for Home; add Home route; keep Calls route |
+| Shared UI | Existing reusable composables | Refactor to new tokens or replace with Yuki* components |
+| Voice Room | Discovery, create, room, settings, sheets, mini player | Visual only |
+| Chats | Chat list, conversation, group, contacts, add friend, QR | Visual only |
+| Calls | Call list, audio, video screens | Visual only |
+| Moments/Stories | Feed, composer, camera, viewers | Visual only |
+| Profile | Own/other/edit, visitors | Visual only |
+| Settings | Settings tree, privacy, app lock, hidden chats, appearance, storage, help, legal | Visual only |
+| Assets | Icons, illustrations | Reuse existing; add YUKI-owned only |
+| Do not touch | Data/repository/Firebase/WebRTC/auth/rules | None |
+
+## 24. Acceptance criteria
+1. Every screen uses only theme tokens; a repo search finds no Forest Green values and no hard-coded hex outside the theme.
+2. Bottom nav shows Home instead of Calls on every shell screen; Calls remains reachable and functional.
+3. All 47 inventory screens are restyled or documented as skipped with a reason.
+4. No new backend, schema, rules or WebRTC changes (verified by diff).
+5. No fake data, mock success, or dead buttons (verified by walkthrough).
+6. Excluded features absent (§21).
+7. Edge-to-edge correct per §7 on gesture and 3-button navigation and on a cutout device.
+8. Build succeeds; existing tests pass; lint shows no new errors.
+9. Voice room join/leave/mute/speak, call start/receive, chat send/receive, story view, moment post, QR scan, app lock, hidden chats and dark mode all verified manually.
+10. Accessibility checks in §19 pass, with documented cyan-contrast exceptions.
+
+## 25. Testing and verification plan
+- **Automated:** `./gradlew assembleDebug`, `testDebugUnitTest`, `lint` (use whichever Gradle wrapper and variants actually exist); add Compose previews/screenshot tests only if the project already uses them.
+- **Static:** grep for `Color(0x`, old palette hex values, `colors.xml` entries, and "TODO/mock/dummy/fake".
+- **Manual matrix:** two accounts; devices: small (360 dp), standard, cutout; light and dark mode; gesture and 3-button nav; keyboard open on every form; font scale 130%; TalkBack on the room and chats; offline mode; permission denied for mic/camera.
+- **Flows to run:** login → chats → send → call (audio, video) → Home → Voice Rooms → create → settings change → leave via mini player → rejoin → Moments post → QR scan → Settings → log out.
+- **Report** every untested item honestly.
+
+---
+
+## 26. Open items and decisions needed
+1. **Home screenshots** (none in the 53).
+2. YUKI tab list and order, to place Home exactly.
+3. YUKI screenshots/repo so Step 0 can confirm existence of each element (seats count, advanced room, partner seat, backgrounds, reactions, music, tags, roles, levels, presence).
+4. Confirmation of the seat-grid centre gap (equal columns assumed).
+5. Dark mode palette sign-off (derived).
+6. Reference gaps: individual chat, calls, stories, profiles and composer had no screenshots in the 53 images, so those specs follow the design system only.

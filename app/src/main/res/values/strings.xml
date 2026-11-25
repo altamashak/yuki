@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">雪 YUKI</string>
+
+    <!-- FAQ Entries for Help Center (Reviewable product copy) -->
+    <string name="faq_q_account_google">How do I link or switch my Google account?</string>
+    <string name="faq_a_account_google">Open Profile &gt; Settings &gt; Account to view your linked Google Sign-In status or manage your account credentials.</string>
+    <string name="faq_q_voice_seat">How do I join a seat and speak in a Voice Room?</string>
+    <string name="faq_a_voice_seat">Tap any empty seat with a "+" ring to take the microphone. Grant microphone permission when asked, then use the Mic button at the bottom bar to mute or unmute.</string>
+    <string name="faq_q_voice_password">How do room passwords work?</string>
+    <string name="faq_a_voice_password">Room owners and admins can set a 4-digit passcode from Create Room or Room Settings. Anyone joining a locked room must enter the matching 4 digits.</string>
+    <string name="faq_q_chats_hidden">How do Hidden Chats and App Lock protect conversations?</string>
+    <string name="faq_a_chats_hidden">Long-press a conversation to hide it, or tap the lock icon beside Chats to access Hidden Chats behind your App Lock PIN or device biometrics.</string>
+    <string name="faq_q_calls_history">Where do I find Voice &amp; Video call history?</string>
+    <string name="faq_a_calls_history">Tap the Phone icon in the Chats top bar or the Quick Call chip on Home to open Calls and return voice or video calls.</string>
+    <string name="faq_q_privacy_report">How do I block or report a user or room?</string>
+    <string name="faq_a_privacy_report">Open the more menu ("⋯") inside any Voice Room, chat, or profile to submit a report or block unwanted contact immediately.</string>
+</resources>

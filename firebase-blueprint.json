@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated YUKI user profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "yukiId": { "type": "string" },
+        "username": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "createdAt", "updatedAt"]
+    },
+    "VoiceRoom": {
+      "title": "VoiceRoom",
+      "description": "Real-time YUKI Voice Room metadata and owner settings",
+      "type": "object",
+      "properties": {
+        "publicRoomId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerAvatar": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "category": { "type": "string", "enum": ["Friends", "PK", "Music", "Video", "Game", "Chat"] },
+        "roomMode": { "type": "string", "enum": ["Normal", "Music"] },
+        "roomTag": { "type": "string" },
+        "backgroundId": { "type": "string", "enum": ["brief", "bamboo", "sakura", "midnight", "mist"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "hasPassword": { "type": "boolean" },
+        "seatPermission": { "type": "string", "enum": ["ANYONE", "INVITED_ONLY"] },
+        "partnerSeatMode": { "type": "string", "enum": ["DISABLED"] },
+        "announcement": { "type": "string" },
+        "banTextChat": { "type": "boolean" },
+        "banPhotoChat": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "CLOSED"] },
+        "onlineCount": { "type": "integer" },
+        "adminUids": { "type": "array" },
+        "invitedSeatUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "publicRoomId",
+        "ownerId",
+        "ownerName",
+        "title",
+        "category",
+        "roomMode",
+        "backgroundId",
+        "visibility",
+        "hasPassword",
+        "seatPermission",
+        "partnerSeatMode",
+        "banTextChat",
+        "banPhotoChat",
+        "status",
+        "onlineCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoiceRoomSecret": {
+      "title": "VoiceRoomSecret",
+      "description": "Hashed room password verifier stored separately from public room listing",
+      "type": "object",
+      "properties": {
+        "passwordHash": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["passwordHash", "updatedAt"]
+    },
+    "VoiceRoomSeat": {
+      "title": "VoiceRoomSeat",
+      "description": "One of 8 atomic seats (0-7) inside a Voice Room",
+      "type": "object",
+      "properties": {
+        "seatIndex": { "type": "integer" },
+        "occupantId": { "type": "string" },
+        "occupantName": { "type": "string" },
+        "occupantAvatar": { "type": "string" },
+        "locked": { "type": "boolean" },
+        "micEnabled": { "type": "boolean" },
+        "mutedByAdmin": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seatIndex", "occupantId", "locked", "micEnabled", "mutedByAdmin", "updatedAt"]
+    },
+    "VoiceRoomMember": {
+      "title": "VoiceRoomMember",
+      "description": "Live room presence, role and moderation status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "ADMIN", "MEMBER", "LISTENER"] },
+        "active": { "type": "boolean" },
+        "mutedByAdmin": { "type": "boolean" },
+        "passwordProof": { "type": "string" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "role", "active", "mutedByAdmin", "joinedAt", "lastSeenAt"]
+    },
+    "VoiceRoomMessage": {
+      "title": "VoiceRoomMessage",
+      "description": "Room chat, emoji, gift, image, or system event message",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderAvatar": { "type": "string" },
+        "type": { "type": "string", "enum": ["TEXT", "EMOJI", "IMAGE", "GIFT", "SYSTEM"] },
+        "body": { "type": "string" },
+        "mediaUrl": { "type": "string" },
+        "giftName": { "type": "string" },
+        "giftValue": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderId", "senderName", "type", "body", "createdAt"]
+    },
+    "VoiceRoomSignal": {
+      "title": "VoiceRoomSignal",
+      "description": "WebRTC SDP/ICE signaling packet between room peers",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "fromUid": { "type": "string" },
+        "toUid": { "type": "string" },
+        "type": { "type": "string", "enum": ["OFFER", "ANSWER", "ICE", "BYE"] },
+        "sdp": { "type": "string" },
+        "iceCandidate": { "type": "string" },
+        "iceSdpMid": { "type": "string" },
+        "iceSdpMLineIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "fromUid", "toUid", "type", "createdAt"]
+    },
+    "VoiceRoomBan": {
+      "title": "VoiceRoomBan",
+      "description": "Server-enforced room ban record",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string" },
+        "targetName": { "type": "string" },
+        "bannedBy": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "bannedBy", "createdAt"]
+    },
+    "VoiceRoomReport": {
+      "title": "VoiceRoomReport",
+      "description": "Moderation report for a voice room or participant",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "reporterId": { "type": "string" },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "reporterId", "targetId", "reason", "createdAt"]
+    },
+    "VoiceHistoryEntry": {
+      "title": "VoiceHistoryEntry",
+      "description": "User's recently visited voice room for Related discovery",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "visitedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "visitedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated YUKI user profile"
+    },
+    "/users/{userId}/voice_history/{roomId}": {
+      "schema": { "$ref": "#/entities/VoiceHistoryEntry" },
+      "description": "Rooms visited by user"
+    },
+    "/voice_rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/VoiceRoom" },
+      "description": "Voice Rooms catalog"
+    },
+    "/voice_rooms/{roomId}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/VoiceRoomSecret" },
+      "description": "Password hash config for protected rooms"
+    },
+    "/voice_rooms/{roomId}/seats/{seatIndex}": {
+      "schema": { "$ref": "#/entities/VoiceRoomSeat" },
+      "description": "Atomic seats 0..7"
+    },
+    "/voice_rooms/{roomId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/VoiceRoomMember" },
+      "description": "Live room members and presence heartbeats"
+    },
+    "/voice_rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/VoiceRoomMessage" },
+      "description": "Room messages and system events"
+    },
+    "/voice_rooms/{roomId}/signals/{signalId}": {
+      "schema": { "$ref": "#/entities/VoiceRoomSignal" },
+      "description": "WebRTC SDP and ICE signaling packets"
+    },
+    "/voice_rooms/{roomId}/bans/{targetUid}": {
+      "schema": { "$ref": "#/entities/VoiceRoomBan" },
+      "description": "Banned users per room"
+    },
+    "/voice_room_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/VoiceRoomReport" },
+      "description": "Room moderation reports"
+    }
+  }
+}

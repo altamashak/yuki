@@ -1,0 +1,6 @@
+{
+  "name": "雪 YUKI",
+  "description": "Private messaging app with Japanese aesthetic, secret chats, Moments, voice & video calls, and encrypted storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
