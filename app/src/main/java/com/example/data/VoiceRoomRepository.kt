@@ -1064,6 +1064,60 @@ class VoiceRoomRepository(
         }
     }
 
+    suspend fun updateAdminPermissions(
+        roomId: String,
+        targetUid: String,
+        permissions: Set<AdminPermission>
+    ): Result<Unit> {
+        val roomRef = db.collection("voice_rooms").document(roomId)
+        return try {
+            requireUid()
+            roomRef.update(
+                mapOf(
+                    "adminPermissions.$targetUid" to permissions.map { it.wireValue },
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.UPDATE, roomRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun setUserAwayStatus(roomId: String, userId: String, away: Boolean): Result<Unit> {
+        val roomRef = db.collection("voice_rooms").document(roomId)
+        return try {
+            requireUid()
+            roomRef.update(
+                mapOf(
+                    "awayUserIds" to if (away) FieldValue.arrayUnion(userId) else FieldValue.arrayRemove(userId),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.UPDATE, roomRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun postSystemNotice(roomId: String, body: String): Result<Unit> {
+        return try {
+            val uid = requireUid()
+            postSystemMessageInternal(roomId, uid, body)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private suspend fun postSystemMessageInternal(roomId: String, actorUid: String, body: String) {
         val clean = body.trim().take(500)
         if (clean.isEmpty()) return

@@ -59,6 +59,7 @@ class VoiceRoomSessionManager(
     private var banJob: Job? = null
     private var heartbeatJob: Job? = null
     private var audioStateSyncJob: Job? = null
+    private var continuationTickerJob: Job? = null
 
     private var savedMiniXFraction = 0.94f
     private var savedMiniYFraction = 0.72f
@@ -173,8 +174,18 @@ class VoiceRoomSessionManager(
                 }
                 .collectLatest { updatedRoom ->
                     if (updatedRoom == null || updatedRoom.status != "ACTIVE") {
-                        _uiNotice.value = "This Voice Room has been closed by the host."
-                        leaveActiveRoomSuspend(skipLeaveWrite = true)
+                        val current = _activeSession.value
+                        if (current != null && current.sessionState != OwnerSessionState.ENDED) {
+                            _activeSession.value = current.copy(
+                                sessionState = OwnerSessionState.ENDED,
+                                bannerState = null,
+                                isMinimised = false
+                            )
+                            audioEngine.stopSession()
+                        } else {
+                            _uiNotice.value = "This Voice Room has been closed by the host."
+                            leaveActiveRoomSuspend(skipLeaveWrite = true)
+                        }
                         return@collectLatest
                     }
                     val prev = _activeSession.value ?: return@collectLatest
@@ -234,6 +245,7 @@ class VoiceRoomSessionManager(
                 .collectLatest { memberList ->
                     _members.value = memberList
                     audioEngine.syncParticipants(memberList.map { it.userId }.toSet())
+                    reconcileContinuationWithMembers(memberList)
                 }
         }
 
@@ -289,6 +301,61 @@ class VoiceRoomSessionManager(
                 }
             }
         }
+        continuationTickerJob = scope.launch {
+            while (isActive) {
+                delay(1_000L)
+                val session = _activeSession.value ?: break
+                val now = System.currentTimeMillis()
+                // Clear expired temporary handover/return banners
+                val banner = session.bannerState
+                if (banner != null &&
+                    banner.type != RoomBannerType.CLOSING_COUNTDOWN &&
+                    banner.expiresAtMillis != null &&
+                    now >= banner.expiresAtMillis
+                ) {
+                    _activeSession.value = _activeSession.value?.copy(bannerState = null)
+                }
+                // Check owner disconnect grace expiration (30s)
+                if (session.ownerPresence == OwnerPresenceStatus.RECONNECTING &&
+                    session.ownerDisconnectDeadlineMillis != null &&
+                    now >= session.ownerDisconnectDeadlineMillis
+                ) {
+                    val admins = OwnerContinuationStateMachine.eligibleAdmins(session.room, _members.value)
+                    val result = OwnerContinuationStateMachine.onOwnerDisconnectGraceExpired(
+                        session.toSnapshot(),
+                        admins,
+                        now
+                    )
+                    applyContinuationTransition(result)
+                }
+                // Update/expire closing countdown (0:60 -> 0:00 -> ENDED)
+                val latest = _activeSession.value ?: break
+                if (latest.sessionState == OwnerSessionState.CLOSING && latest.closingAtMillis != null) {
+                    val remainingSec = ((latest.closingAtMillis - now).coerceAtLeast(0L) / 1000L).toInt()
+                    if (remainingSec <= 0) {
+                        val endResult = OwnerContinuationStateMachine.onClosingCountdownExpired(
+                            latest.toSnapshot(),
+                            now
+                        )
+                        applyContinuationTransition(endResult)
+                        if (endResult.snapshot.state == OwnerSessionState.ENDED) {
+                            audioEngine.stopSession()
+                        }
+                    } else {
+                        val min = remainingSec / 60
+                        val sec = remainingSec % 60
+                        val formatted = String.format(java.util.Locale.US, "%d:%02d", min, sec)
+                        _activeSession.value = latest.copy(
+                            bannerState = RoomBannerState(
+                                type = RoomBannerType.CLOSING_COUNTDOWN,
+                                message = "No admin is available. Room closes in $formatted.",
+                                expiresAtMillis = latest.closingAtMillis
+                            )
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun stopRoomObservers() {
@@ -299,6 +366,59 @@ class VoiceRoomSessionManager(
         banJob?.cancel(); banJob = null
         heartbeatJob?.cancel(); heartbeatJob = null
         audioStateSyncJob?.cancel(); audioStateSyncJob = null
+        continuationTickerJob?.cancel(); continuationTickerJob = null
+    }
+
+    private fun reconcileContinuationWithMembers(memberList: List<VoiceRoomMember>) {
+        val session = _activeSession.value ?: return
+        val room = session.room
+        val now = System.currentTimeMillis()
+        val ownerPresent = memberList.any { it.userId == room.ownerId && it.active }
+        val admins = OwnerContinuationStateMachine.eligibleAdmins(room, memberList)
+        val snap = session.toSnapshot()
+
+        when {
+            ownerPresent && (snap.state != OwnerSessionState.LIVE_OWNER_PRESENT || snap.ownerPresence != OwnerPresenceStatus.ONLINE) -> {
+                val res = OwnerContinuationStateMachine.onOwnerReturn(snap, now)
+                applyContinuationTransition(res)
+            }
+            !ownerPresent && snap.state == OwnerSessionState.LIVE_OWNER_PRESENT && snap.ownerPresence == OwnerPresenceStatus.ONLINE -> {
+                val res = OwnerContinuationStateMachine.onOwnerDisconnectStart(snap, now)
+                applyContinuationTransition(res)
+            }
+            snap.state == OwnerSessionState.CLOSING && admins.isNotEmpty() -> {
+                val res = OwnerContinuationStateMachine.onAdminJoined(snap, admins.first(), now)
+                applyContinuationTransition(res)
+            }
+            snap.state == OwnerSessionState.LIVE_ADMIN_HOSTING -> {
+                val hostingId = snap.hostingAdminId
+                if (hostingId != null && admins.none { it.userId == hostingId }) {
+                    val res = OwnerContinuationStateMachine.onAdminLeftOrRevoked(snap, hostingId, admins, now)
+                    applyContinuationTransition(res)
+                }
+            }
+        }
+    }
+
+    private fun applyContinuationTransition(result: OwnerContinuationStateMachine.TransitionResult) {
+        val current = _activeSession.value ?: return
+        val nextSnap = result.snapshot
+        _activeSession.value = current.copy(
+            sessionState = nextSnap.state,
+            ownerPresence = nextSnap.ownerPresence,
+            hostingAdminId = nextSnap.hostingAdminId,
+            hostingAdminName = nextSnap.hostingAdminName,
+            ownerDisconnectDeadlineMillis = nextSnap.ownerDisconnectDeadlineMillis,
+            closingAtMillis = nextSnap.closingAtMillis,
+            sessionVersion = nextSnap.version,
+            bannerState = result.banner ?: current.bannerState
+        )
+        val sysMsg = result.systemMessage
+        if (!sysMsg.isNullOrBlank() && FirebaseAuth.getInstance().currentUser != null) {
+            scope.launch {
+                runCatching { repository.postSystemNotice(current.roomId, sysMsg) }
+            }
+        }
     }
 
     // Back / Tab Navigation ONLY minimises; NEVER disconnects
@@ -333,16 +453,60 @@ class VoiceRoomSessionManager(
     }
 
     fun requestLeaveConfirm() {
-        _activeSession.value = _activeSession.value?.copy(showLeaveConfirmDialog = true)
+        _activeSession.value = _activeSession.value?.copy(
+            showLeaveConfirmDialog = true,
+            showOwnerEndConfirmDialog = false
+        )
+    }
+
+    fun requestOwnerEndConfirm() {
+        _activeSession.value = _activeSession.value?.copy(
+            showLeaveConfirmDialog = false,
+            showOwnerEndConfirmDialog = true
+        )
     }
 
     fun dismissLeaveConfirm() {
-        _activeSession.value = _activeSession.value?.copy(showLeaveConfirmDialog = false)
+        _activeSession.value = _activeSession.value?.copy(
+            showLeaveConfirmDialog = false,
+            showOwnerEndConfirmDialog = false
+        )
+    }
+
+    fun hasAuthorisedAdminPresent(): Boolean {
+        val session = _activeSession.value ?: return false
+        return OwnerContinuationStateMachine.eligibleAdmins(session.room, _members.value).isNotEmpty()
     }
 
     fun leaveActiveRoom() {
+        val session = _activeSession.value ?: return
+        val uid = currentUserSnapshot?.id ?: FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        val isOwner = session.room.isOwner(uid)
+        if (isOwner) {
+            val admins = OwnerContinuationStateMachine.eligibleAdmins(session.room, _members.value)
+            val transition = OwnerContinuationStateMachine.onOwnerExplicitLeave(
+                session.toSnapshot(),
+                admins,
+                System.currentTimeMillis()
+            )
+            scope.launch {
+                transition.systemMessage?.let {
+                    runCatching { repository.postSystemNotice(session.roomId, it) }
+                }
+                leaveActiveRoomSuspend()
+            }
+        } else {
+            scope.launch {
+                leaveActiveRoomSuspend()
+            }
+        }
+    }
+
+    fun endRoomForEveryone() {
+        val session = _activeSession.value ?: return
         scope.launch {
-            leaveActiveRoomSuspend()
+            runCatching { repository.closeRoom(session.roomId) }
+            leaveActiveRoomSuspend(skipLeaveWrite = true)
         }
     }
 

@@ -21,6 +21,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,7 +37,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +83,7 @@ fun VoiceRoomScreen(
     modifier: Modifier = Modifier,
     onOpenInviteFriends: (() -> Unit)? = null,
     onOpenEvents: () -> Unit = {},
+    onOpenGoldShop: () -> Unit = {},
     coinBalance: Long = 0L,
     onSpendCoins: (Long) -> Boolean = { true }
 ) {
@@ -87,13 +94,21 @@ fun VoiceRoomScreen(
     val room = session.room
     val isOwner = room.isOwner(currentUser.id)
     val isAdmin = room.isAdmin(currentUser.id)
+    val canEditRoom = isOwner || room.hasAdminPermission(currentUser.id, AdminPermission.EDIT_ROOM)
     val isSeated = session.currentUserSeatIndex != null
+    val isEnded = session.sessionState == OwnerSessionState.ENDED
 
     SystemBarsEffect(darkIcons = false)
 
+    // Back / Tab Navigation ONLY minimises; NEVER disconnects (§5.2)
     BackHandler {
-        sessionManager.minimiseRoom()
-        onMinimise()
+        if (!isEnded) {
+            sessionManager.minimiseRoom()
+            onMinimise()
+        } else {
+            sessionManager.leaveActiveRoom()
+            onMinimise()
+        }
     }
 
     val listState = rememberLazyListState(
@@ -109,8 +124,39 @@ fun VoiceRoomScreen(
         }
     }
 
+    // Track bottom scroll position for smart auto-scroll vs "New messages" chip (§4.6)
+    val isAtBottom by remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            layoutInfo.totalItemsCount == 0 || lastVisible >= layoutInfo.totalItemsCount - 2
+        }
+    }
+    var unseenMessageCount by remember { mutableIntStateOf(0) }
+    var lastSeenSize by remember { mutableIntStateOf(messages.size) }
+    LaunchedEffect(messages.size) {
+        if (messages.size > lastSeenSize) {
+            if (isAtBottom) {
+                unseenMessageCount = 0
+                if (messages.isNotEmpty()) {
+                    listState.animateScrollToItem(messages.lastIndex)
+                }
+            } else {
+                unseenMessageCount += (messages.size - lastSeenSize)
+            }
+        }
+        lastSeenSize = messages.size
+    }
+    LaunchedEffect(isAtBottom) {
+        if (isAtBottom) unseenMessageCount = 0
+    }
+
     var showRoomInfoSheet by remember { mutableStateOf(false) }
+    var openMemberTab by remember { mutableStateOf(MemberListTab.ONLINE) }
     var openOnlineUsersDirectly by remember { mutableStateOf(false) }
+    var isFollowingRoom by remember { mutableStateOf(false) }
+    var isJoinedMember by remember(isOwner) { mutableStateOf(isOwner) }
+
     var showTopSheet by remember { mutableStateOf(false) }
     var showAudioRouteSheet by remember { mutableStateOf(false) }
     var showEmojiBar by remember { mutableStateOf(false) }
@@ -183,15 +229,21 @@ fun VoiceRoomScreen(
         }
     }
 
+    val themeBg = room.backgroundEnum()
+    val isCharcoalBg = themeBg == RoomBackground.BRIEF || themeBg == RoomBackground.MIST
+    val headerPillColor = if (isCharcoalBg) SpecRoomCardDark else Color.Black.copy(alpha = 0.22f)
+    val hasSecondaryChip = session.sessionState == OwnerSessionState.LIVE_ADMIN_HOSTING ||
+        room.hasPk || room.roomTag.isNotBlank()
+
     RoomBackgroundCanvas(
-        background = room.backgroundEnum(),
+        background = themeBg,
         modifier = modifier.fillMaxSize()
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
-                if (session.connectionHealth == ConnectionHealth.RECONNECTING) {
+                if (session.connectionHealth == ConnectionHealth.RECONNECTING && !isEnded) {
                     Surface(
-                        color = SpecOrange.copy(alpha = 0.92f),
+                        color = SpecMembersFg.copy(alpha = 0.92f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -211,7 +263,7 @@ fun VoiceRoomScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Reconnecting audio…",
-                                fontFamily = PoppinsFontFamily,
+                                fontFamily = FigtreeFontFamily,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
@@ -220,25 +272,27 @@ fun VoiceRoomScreen(
                     }
                 }
 
-                // S10/S15 Top Bar: back chevron | room pill (name + ID + Group badge) | online count pill | Share / More / Power
+                // §4.3 Exact Top Bar:
+                // Back chevron (48dp) | 32dp capsule (cover + diamond + title + Category ID) | Follow pill | "–" 26dp | Count 27dp | Three-dots
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(
-                            if (session.connectionHealth != ConnectionHealth.RECONNECTING) {
+                            if (session.connectionHealth != ConnectionHealth.RECONNECTING || isEnded) {
                                 Modifier.statusBarsPadding().displayCutoutPadding()
                             } else Modifier
                         )
                         .padding(horizontal = 6.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     IconButton(
                         onClick = {
-                            sessionManager.minimiseRoom()
+                            if (!isEnded) sessionManager.minimiseRoom()
                             onMinimise()
                         },
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .testTag("voice_room_minimise_button")
                     ) {
                         AppIcon(
@@ -249,40 +303,42 @@ fun VoiceRoomScreen(
                         )
                     }
 
-                    // Name + ID pill -> opens S11 Room Info Sheet
+                    // 32dp translucent room title capsule
                     Surface(
                         shape = CircleShape,
-                        color = Color(0x33FFFFFF),
+                        color = headerPillColor,
                         modifier = Modifier
                             .weight(1f, fill = false)
+                            .height(34.dp)
                             .clip(CircleShape)
-                            .clickable {
+                            .clickable(enabled = !isEnded) {
                                 openOnlineUsersDirectly = false
                                 showRoomInfoSheet = true
                             }
                             .testTag("voice_room_header_info_trigger")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             YukiCoverImage(
                                 imageUrl = room.coverUrl,
                                 contentDescription = room.title,
-                                size = 30.dp,
-                                cornerRadius = 15.dp
+                                size = 26.dp,
+                                cornerRadius = 13.dp
                             )
+                            CyanLevelDiamond(level = room.roomLevel, size = 16.dp)
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
                                         text = room.title,
-                                        fontFamily = PoppinsFontFamily,
+                                        fontFamily = FigtreeFontFamily,
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Medium,
                                         color = Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -292,73 +348,109 @@ fun VoiceRoomScreen(
                                         AppIcon(
                                             name = YukiIconName.LOCK_OUTLINE,
                                             contentDescription = "Locked",
-                                            tint = SpecCyan,
-                                            size = 12.dp
+                                            tint = SpecPrimaryCyan,
+                                            size = 11.dp
                                         )
                                     }
                                 }
                                 Text(
-                                    text = "ID: ${room.publicRoomId}",
-                                    fontFamily = PoppinsFontFamily,
-                                    fontSize = 10.sp,
+                                    text = "${room.categoryEnum().displayLabel} ID:${room.publicRoomId}",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 9.sp,
+                                    lineHeight = 11.sp,
                                     color = Color.White.copy(alpha = 0.72f),
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    // Group pill
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0x28FFFFFF),
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable {
-                                openOnlineUsersDirectly = true
-                                showRoomInfoSheet = true
+                    // Follow cyan heart pill for non-members/non-owner
+                    if (!isOwner && !isFollowingRoom) {
+                        Surface(
+                            shape = CircleShape,
+                            color = SpecPrimaryCyan,
+                            modifier = Modifier
+                                .height(27.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = !isEnded) {
+                                    isFollowingRoom = true
+                                    Toast.makeText(context, "Followed ${room.title}", Toast.LENGTH_SHORT).show()
+                                }
+                                .testTag("voice_room_header_follow_pill")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Follow",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
                             }
-                    ) {
-                        Text(
-                            text = "Group",
-                            fontFamily = PoppinsFontFamily,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        }
                     }
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    // Online count pill -> opens Online Members
+                    // "–" 26dp minimise circle (in 38dp hit wrapper)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp, 44.dp)
+                            .clickable(enabled = !isEnded) {
+                                sessionManager.minimiseRoom()
+                                onMinimise()
+                            }
+                            .testTag("voice_room_dash_minimise"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(headerPillColor),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "–",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    // Online count 27dp pill -> opens Member List sheet to Online tab
                     Surface(
                         shape = CircleShape,
-                        color = Color(0x33FFFFFF),
+                        color = headerPillColor,
                         modifier = Modifier
-                            .heightIn(min = 28.dp)
+                            .height(27.dp)
                             .clip(CircleShape)
-                            .clickable {
+                            .clickable(enabled = !isEnded) {
+                                openMemberTab = MemberListTab.ONLINE
                                 openOnlineUsersDirectly = true
                                 showRoomInfoSheet = true
                             }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             AppIcon(
                                 name = YukiIconName.PERSON_COUNT,
-                                contentDescription = null,
+                                contentDescription = "Online members",
                                 tint = Color.White,
                                 size = 12.dp
                             )
                             Text(
                                 text = "${members.size.coerceAtLeast(1)}",
-                                fontFamily = PoppinsFontFamily,
+                                fontFamily = FigtreeFontFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White
@@ -366,10 +458,12 @@ fun VoiceRoomScreen(
                         }
                     }
 
+                    // Three-dots overflow
                     IconButton(
                         onClick = { showTopSheet = true },
+                        enabled = !isEnded,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .testTag("voice_room_more_button")
                     ) {
                         AppIcon(
@@ -381,38 +475,91 @@ fun VoiceRoomScreen(
                     }
                 }
 
-                // Sub-strip: diamond room badge (S15) + category pill
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    HexLevelBadge(level = 4, isDiamond = true, size = 18.dp)
+                // Secondary Header Chips (Admin managing / Room tag / Group)
+                if (hasSecondaryChip) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (session.sessionState == OwnerSessionState.LIVE_ADMIN_HOSTING) {
+                            Surface(
+                                color = SpecOwnerBg.copy(alpha = 0.22f),
+                                border = BorderStroke(1.dp, SpecOwnerFg),
+                                shape = CircleShape,
+                                modifier = Modifier.testTag("admin_managing_chip")
+                            ) {
+                                Text(
+                                    text = "Admin managing",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SpecOwnerFg,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = headerPillColor,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(enabled = !isEnded) {
+                                    openMemberTab = MemberListTab.MEMBERS
+                                    openOnlineUsersDirectly = true
+                                    showRoomInfoSheet = true
+                                }
+                        ) {
+                            Text(
+                                text = room.roomTag.ifBlank { "Group" },
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 11.sp,
+                                color = Color.White.copy(alpha = 0.88f),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Owner Departure / Admin Handover / Closing Countdown Banner (§5.4)
+                session.bannerState?.let { banner ->
+                    val isClosing = banner.type == RoomBannerType.CLOSING_COUNTDOWN
                     Surface(
-                        shape = CircleShape,
-                        color = Color(0x28FFFFFF)
+                        color = if (isClosing) SpecAmberPending.copy(alpha = 0.94f) else SpecRoomCardDark,
+                        border = BorderStroke(1.dp, if (isClosing) SpecAmberPending else SpecOwnerFg),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .testTag(
+                                if (isClosing) "room_closing_banner" else "room_handover_banner"
+                            )
                     ) {
                         Text(
-                            text = room.roomTag.ifBlank { room.categoryEnum().displayLabel },
-                            fontFamily = PoppinsFontFamily,
-                            fontSize = 10.sp,
-                            color = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            text = banner.message,
+                            fontFamily = FigtreeFontFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
                 }
 
-                // Host Avatar (73dp) with Gold Laurel Wing Frame
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    HostAreaCard(
-                        room = room,
-                        speakingLevel = session.speakingLevels[room.ownerId] ?: 0f,
-                        onHostClick = {
+                // 9- or 10-Seat Stage (§4.4–§4.5)
+                VoiceRoomSeatStage(
+                    room = room,
+                    seats = seats,
+                    speakingLevels = session.speakingLevels,
+                    currentUserId = currentUser.id,
+                    ownerReconnecting = session.ownerPresence == OwnerPresenceStatus.RECONNECTING,
+                    ownerLeft = session.ownerPresence == OwnerPresenceStatus.LEFT,
+                    hasSecondaryChip = hasSecondaryChip,
+                    onTopHostClick = {
+                        if (isEnded) return@VoiceRoomSeatStage
+                        if (session.ownerPresence != OwnerPresenceStatus.LEFT) {
                             userPopupTarget = RoomPopupTarget(
                                 userId = room.ownerId,
                                 name = room.ownerName,
@@ -421,17 +568,23 @@ fun VoiceRoomScreen(
                                 isMuted = false
                             )
                         }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // 2x4 Seat Grid or S15 paired speaker stage
-                VoiceRoomSeatGrid(
-                    seats = seats,
-                    speakingLevels = session.speakingLevels,
-                    currentUserId = currentUser.id,
+                    },
+                    onPartnerSeatClick = {
+                        if (isEnded) return@VoiceRoomSeatStage
+                        if (room.partnerSeatUserId.isNotBlank()) {
+                            userPopupTarget = RoomPopupTarget(
+                                userId = room.partnerSeatUserId,
+                                name = room.partnerSeatUserName,
+                                avatarUrl = room.partnerSeatUserAvatar,
+                                seatIndex = null,
+                                isMuted = false
+                            )
+                        } else if (isAdmin) {
+                            Toast.makeText(context, "Invite a partner via Online Members", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onSeatClick = { seat ->
+                        if (isEnded) return@VoiceRoomSeatStage
                         if (!seat.isOccupied && !seat.locked) {
                             val hasMic = ContextCompat.checkSelfPermission(
                                 context,
@@ -454,13 +607,28 @@ fun VoiceRoomScreen(
                         } else {
                             selectedSeatForAction = seat
                         }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    }
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // Live Messages Stream + S10/S15 floating promo widgets
+                // Live Messages Stream + Right-rail promo widgets (§4.6)
+                val feedFadeModifier = if (!isCharcoalBg) {
+                    Modifier
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.14f to Color.Black,
+                                    1f to Color.Black
+                                ),
+                                blendMode = BlendMode.DstIn
+                            )
+                        }
+                } else Modifier
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -470,6 +638,7 @@ fun VoiceRoomScreen(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
+                            .then(feedFadeModifier)
                             .padding(start = 12.dp, end = 66.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(vertical = 8.dp)
@@ -479,9 +648,10 @@ fun VoiceRoomScreen(
                                 message = msg,
                                 roomOwnerId = room.ownerId,
                                 adminUids = room.adminUids,
+                                showCardBackground = isCharcoalBg,
                                 onGuidelineClick = { showGuidelinesDialog = true },
                                 onSenderClick = {
-                                    if (msg.senderId.isNotBlank()) {
+                                    if (!isEnded && msg.senderId.isNotBlank()) {
                                         val seat = seats.find { it.occupantId == msg.senderId }
                                         userPopupTarget = RoomPopupTarget(
                                             userId = msg.senderId,
@@ -496,40 +666,67 @@ fun VoiceRoomScreen(
                         }
                     }
 
-                    // Right-rail floating widgets (PK Fun Clash, Teal Tower, Navy Envelope)
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 10.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (showPkWidget) {
-                            FloatingWidget(
-                                onClick = {
-                                    Toast.makeText(context, "PK Fun Clash lobby opened", Toast.LENGTH_SHORT).show()
-                                    onOpenEvents()
-                                },
-                                onDismiss = { showPkWidget = false }
-                            ) {
-                                PkFunClashArt()
-                            }
+                    // "New messages" chip when scrolled up
+                    if (unseenMessageCount > 0) {
+                        Surface(
+                            color = SpecPrimaryCyan,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 14.dp, bottom = 10.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    unseenMessageCount = 0
+                                    if (messages.isNotEmpty()) {
+                                        scope.launch { listState.animateScrollToItem(messages.lastIndex) }
+                                    }
+                                }
+                                .testTag("voice_room_new_messages_chip")
+                        ) {
+                            Text(
+                                text = "New messages",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
                         }
-                        if (showTowerWidget) {
-                            FloatingWidget(
-                                onClick = { showTreasureSheet = true },
-                                showRedDot = true
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    TealTowerWidgetArt()
-                                    NavyEnvelopePromoArt(modifier = Modifier.size(34.dp))
+                    }
+
+                    // Right-rail floating widgets (PK Fun Clash, Teal Tower, Navy Envelope)
+                    if (!isEnded) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 10.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (showPkWidget) {
+                                FloatingWidget(
+                                    onClick = { onOpenEvents() },
+                                    onDismiss = { showPkWidget = false }
+                                ) {
+                                    PkFunClashArt()
+                                }
+                            }
+                            if (showTowerWidget) {
+                                FloatingWidget(
+                                    onClick = { showTreasureSheet = true },
+                                    showRedDot = false
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        TealTowerWidgetArt()
+                                        NavyEnvelopePromoArt(modifier = Modifier.size(34.dp))
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                if (showEmojiBar) {
+                if (showEmojiBar && !isEnded) {
                     VoiceRoomEmojiStrip(
                         onSelectEmoji = { emoji ->
                             scope.launch {
@@ -556,6 +753,7 @@ fun VoiceRoomScreen(
                     speakerMuted = session.speakerMuted,
                     banTextForMe = room.banTextChat && !isAdmin,
                     banPhotoForMe = room.banPhotoChat && !isAdmin,
+                    enabled = !isEnded,
                     onToggleMic = {
                         val hasMic = ContextCompat.checkSelfPermission(
                             context,
@@ -594,8 +792,75 @@ fun VoiceRoomScreen(
                 )
             }
 
+            // ENDED Room State Overlay (§5.4)
+            if (isEnded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .clickable(enabled = false) {}
+                        .testTag("room_ended_overlay"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        color = SpecRoomCardDark,
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, SpecRoomRaisedRim),
+                        modifier = Modifier
+                            .padding(horizontal = 32.dp)
+                            .widthIn(max = 360.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            AppIcon(
+                                name = YukiIconName.POWER_GLYPH,
+                                contentDescription = null,
+                                tint = SpecPrimaryCyan,
+                                size = 34.dp
+                            )
+                            Text(
+                                text = "This room has ended",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Audio has been disconnected. You can browse active Voice Rooms.",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 13.sp,
+                                color = Color(0xFF9D9EA3)
+                            )
+                            Button(
+                                onClick = {
+                                    sessionManager.leaveActiveRoom()
+                                    onMinimise()
+                                },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = SpecPrimaryCyan),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("room_ended_back_button")
+                            ) {
+                                Text(
+                                    text = "Back to rooms",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Top-anchored "⋯" sheet overlay
-            if (showTopSheet) {
+            if (showTopSheet && !isEnded) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -608,7 +873,7 @@ fun VoiceRoomScreen(
                 )
             }
             AnimatedVisibility(
-                visible = showTopSheet,
+                visible = showTopSheet && !isEnded,
                 enter = slideInVertically { -it } + fadeIn(),
                 exit = slideOutVertically { -it } + fadeOut(),
                 modifier = Modifier.align(Alignment.TopCenter)
@@ -616,25 +881,18 @@ fun VoiceRoomScreen(
                 VoiceRoomTopMenuSheet(
                     room = room,
                     isOwner = isOwner,
-                    isAdmin = isAdmin,
+                    canEditRoom = canEditRoom,
+                    banPhotoForMe = room.banPhotoChat && !isAdmin,
                     activeAudioRoute = session.activeAudioRoute,
                     onSelectMode = { mode ->
-                        scope.launch {
-                            repository.updateRoomSettings(roomId = room.id, roomMode = mode)
-                        }
+                        scope.launch { repository.updateRoomSettings(roomId = room.id, roomMode = mode) }
                     },
                     onSelectTag = { cat ->
-                        scope.launch {
-                            repository.updateRoomSettings(roomId = room.id, categoryTag = cat)
-                        }
+                        scope.launch { repository.updateRoomSettings(roomId = room.id, categoryTag = cat) }
                     },
                     onInviteFriends = {
                         showTopSheet = false
-                        if (onOpenInviteFriends != null) {
-                            onOpenInviteFriends()
-                        } else {
-                            showInviteFallbackSheet = true
-                        }
+                        if (onOpenInviteFriends != null) onOpenInviteFriends() else showInviteFallbackSheet = true
                     },
                     onReportRoom = {
                         showTopSheet = false
@@ -648,6 +906,16 @@ fun VoiceRoomScreen(
                         showTopSheet = false
                         onOpenSettings()
                     },
+                    onPickPhoto = {
+                        showTopSheet = false
+                        photoPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    onOpenTreasureChest = {
+                        showTopSheet = false
+                        showTreasureSheet = true
+                    },
                     onOpenAudioRoute = {
                         showTopSheet = false
                         showAudioRouteSheet = true
@@ -657,7 +925,7 @@ fun VoiceRoomScreen(
         }
     }
 
-    // S11 Room Info Sheet (+ Online Members)
+    // R01–R03 Room Info Sheet (+ Tabbed Online/Members List)
     if (showRoomInfoSheet) {
         RoomInfoSheet(
             room = room,
@@ -665,7 +933,16 @@ fun VoiceRoomScreen(
             seats = seats,
             currentUserId = currentUser.id,
             conversations = conversations,
+            isFollowingRoom = isFollowingRoom,
+            isJoinedMember = isJoinedMember,
+            onToggleFollowRoom = { isFollowingRoom = !isFollowingRoom },
+            onJoinMembership = {
+                isJoinedMember = true
+                Toast.makeText(context, "Joined ${room.title}", Toast.LENGTH_SHORT).show()
+            },
+            onLeaveMembership = { isJoinedMember = false },
             startWithMembersSheet = openOnlineUsersDirectly,
+            initialMemberTab = openMemberTab,
             onDismiss = { showRoomInfoSheet = false },
             onOpenSettings = onOpenSettings,
             onOpenUserProfile = { uid, name, avatar ->
@@ -691,7 +968,7 @@ fun VoiceRoomScreen(
         )
     }
 
-    // S15 Interactive User Popup Modal
+    // Interactive User Popup Modal
     userPopupTarget?.let { target ->
         UserPopup(
             name = target.name,
@@ -716,7 +993,7 @@ fun VoiceRoomScreen(
             },
             onMuteClick = {
                 val idx = target.seatIndex
-                if (isAdmin && idx != null) {
+                if (isAdmin && idx != null && room.hasAdminPermission(currentUser.id, AdminPermission.MODERATE_AUDIO)) {
                     scope.launch {
                         repository.adminMuteSeat(room.id, idx, !target.isMuted, target.name)
                     }
@@ -728,12 +1005,12 @@ fun VoiceRoomScreen(
             },
             onLiftUpClick = {
                 val idx = target.seatIndex
-                if (isAdmin && idx != null) {
+                if (isAdmin && idx != null && room.hasAdminPermission(currentUser.id, AdminPermission.MANAGE_SEATS)) {
                     scope.launch { repository.adminRemoveFromSeat(room.id, idx, target.name) }
-                } else if (isAdmin) {
+                } else if (isAdmin && room.hasAdminPermission(currentUser.id, AdminPermission.MANAGE_SEATS)) {
                     scope.launch { repository.adminInviteUserToSeat(room.id, target.userId, target.name) }
                 } else {
-                    Toast.makeText(context, "Invited ${target.name} to speaker", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Seat permission required", Toast.LENGTH_SHORT).show()
                 }
                 userPopupTarget = null
             },
@@ -762,7 +1039,7 @@ fun VoiceRoomScreen(
         )
     }
 
-    // Room Gift Sheet
+    // §4.6 Dark Gift Sheet (#212227, 4-col grid, 1.5dp #00CCF9 border, quantity selector, "Top up" -> Gold Shop)
     if (showGiftSheet) {
         val gifts = remember {
             listOf(
@@ -772,11 +1049,27 @@ fun VoiceRoomScreen(
                 Triple("Mystery Box", 499L, YukiIconName.TREASURE_CHEST)
             )
         }
-        SpecBottomSheet(onDismiss = { showGiftSheet = false }) {
+        var selectedGiftIdx by remember { mutableIntStateOf(0) }
+        var quantity by remember { mutableIntStateOf(1) }
+
+        ModalBottomSheet(
+            onDismissRequest = { showGiftSheet = false },
+            containerColor = SpecRoomCardDark,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp, bottom = 6.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .background(SpecRoomRaisedRim, CircleShape)
+                )
+            }
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -785,43 +1078,67 @@ fun VoiceRoomScreen(
                 ) {
                     Text(
                         text = "Send Room Gift",
-                        fontFamily = NunitoFontFamily,
+                        fontFamily = FigtreeFontFamily,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = SpecNavy,
+                        color = Color.White,
                         modifier = Modifier.weight(1f)
                     )
-                    CoinPill(balance = coinBalance.toString(), onClick = {})
+                    Surface(
+                        color = SpecRoomCharcoal,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                showGiftSheet = false
+                                onOpenGoldShop()
+                            }
+                            .testTag("gift_sheet_top_up")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            AppIcon(
+                                name = YukiIconName.GOLD_COIN_SINGLE,
+                                contentDescription = null,
+                                size = 16.dp
+                            )
+                            Text(
+                                text = "$coinBalance",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Top up",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SpecPrimaryCyan
+                            )
+                        }
+                    }
                 }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    gifts.forEach { (label, cost, icon) ->
+                    gifts.forEachIndexed { idx, (label, cost, icon) ->
+                        val selected = selectedGiftIdx == idx
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = SpecBgAlt,
-                            border = BorderStroke(1.dp, SpecCardBorder),
+                            color = SpecRoomCharcoal,
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 0.5.dp,
+                                color = if (selected) SpecPrimaryCyan else SpecRoomRaisedRim
+                            ),
                             modifier = Modifier
                                 .weight(1f)
-                                .clickable {
-                                    if (onSpendCoins(cost)) {
-                                        scope.launch {
-                                            repository.sendRoomMessage(
-                                                roomId = room.id,
-                                                sender = currentUser,
-                                                type = RoomMessageType.GIFT,
-                                                body = "Sent $label",
-                                                giftName = label,
-                                                giftValue = cost.toInt()
-                                            )
-                                        }
-                                        showGiftSheet = false
-                                        Toast.makeText(context, "Sent $label!", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, "Not enough coins", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
+                                .clickable { selectedGiftIdx = idx }
                         ) {
                             Column(
                                 modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
@@ -829,13 +1146,92 @@ fun VoiceRoomScreen(
                             ) {
                                 AppIcon(name = icon, contentDescription = label, size = 28.dp)
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(label, fontFamily = PoppinsFontFamily, fontSize = 11.sp, color = SpecNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("$cost", fontFamily = PoppinsFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SpecGoldCoin)
+                                Text(
+                                    text = label,
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 11.sp,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    AppIcon(name = YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 11.dp)
+                                    Text(
+                                        text = "$cost",
+                                        fontFamily = FigtreeFontFamily,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SpecSystemYellow
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(1, 5, 10).forEach { q ->
+                        val qSelected = quantity == q
+                        Surface(
+                            color = if (qSelected) SpecPrimaryCyan.copy(alpha = 0.20f) else SpecRoomCharcoal,
+                            border = BorderStroke(1.dp, if (qSelected) SpecPrimaryCyan else SpecRoomRaisedRim),
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { quantity = q }
+                        ) {
+                            Text(
+                                text = "x$q",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (qSelected) SpecPrimaryCyan else Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    val (label, cost, _) = gifts[selectedGiftIdx]
+                    val totalCost = cost * quantity
+                    Button(
+                        onClick = {
+                            if (onSpendCoins(totalCost)) {
+                                scope.launch {
+                                    repository.sendRoomMessage(
+                                        roomId = room.id,
+                                        sender = currentUser,
+                                        type = RoomMessageType.GIFT,
+                                        body = "Sent $label x$quantity",
+                                        giftName = "$label x$quantity",
+                                        giftValue = totalCost.toInt()
+                                    )
+                                }
+                                showGiftSheet = false
+                                Toast.makeText(context, "Sent $label x$quantity!", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, "Insufficient Gold balance", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = SpecPrimaryCyan),
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Text(
+                            text = "Send",
+                            fontFamily = FigtreeFontFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
             }
         }
     }
@@ -856,21 +1252,18 @@ fun VoiceRoomScreen(
                     fontFamily = NunitoFontFamily,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = SpecNavy
+                    color = SpecTextPrimaryDark
                 )
                 Text(
-                    text = "Stay on mic or chat with friends to unlock daily room coin chests.",
-                    fontFamily = PoppinsFontFamily,
+                    text = "Stay on mic or chat with friends to unlock daily room activity rewards.",
+                    fontFamily = FigtreeFontFamily,
                     fontSize = 13.sp,
-                    color = SpecSlate
+                    color = SpecTextMutedContrast
                 )
                 PrimaryButton(
-                    text = "Claim Bonus",
+                    text = "OK",
                     variant = PrimaryButtonVariant.CYAN,
-                    onClick = {
-                        showTreasureSheet = false
-                        Toast.makeText(context, "Daily room activity tracked!", Toast.LENGTH_SHORT).show()
-                    }
+                    onClick = { showTreasureSheet = false }
                 )
             }
         }
@@ -889,24 +1282,21 @@ fun VoiceRoomScreen(
                 onOpenUserProfile(room.ownerId, room.ownerName, room.ownerAvatar)
             }
         ) {
-            YukiAvatar(
-                imageUrl = room.ownerAvatar,
-                name = room.ownerName,
-                size = 64.dp
-            )
+            YukiAvatar(imageUrl = room.ownerAvatar, name = room.ownerName, size = 64.dp)
         }
     }
 
-    // Self / Empty-Locked Seat Action Dialog
+    // Self / Occupied / Locked Seat Action Dialog (includes non-destructive Away "Leave" toggle)
     selectedSeatForAction?.let { seat ->
+        val isSelfAway = currentUser.id in room.awayUserIds
         AlertDialog(
             onDismissRequest = { selectedSeatForAction = null },
             containerColor = SpecBg,
             title = {
                 Text(
-                    text = if (seat.isOccupied) "${seat.occupantName} (Seat #${seat.seatIndex + 1})" else "Seat #${seat.seatIndex + 1}",
+                    text = if (seat.isOccupied) seat.occupantName else "Open Seat",
                     style = typo.heading17,
-                    color = SpecNavy
+                    color = SpecTextPrimaryDark
                 )
             },
             text = {
@@ -916,13 +1306,22 @@ fun VoiceRoomScreen(
                             sessionManager.toggleSelfMic()
                             selectedSeatForAction = null
                         }) {
-                            Text(if (session.micEnabled) "Mute My Mic" else "Unmute My Mic", color = SpecCyan)
+                            Text(if (session.micEnabled) "Mute My Mic" else "Unmute My Mic", color = SpecPrimaryCyan)
+                        }
+                        TextButton(onClick = {
+                            scope.launch { repository.setUserAwayStatus(room.id, currentUser.id, !isSelfAway) }
+                            selectedSeatForAction = null
+                        }) {
+                            Text(
+                                text = if (isSelfAway) "Return to Seat" else "Step Away (Show Leave)",
+                                color = SpecTextPrimaryDark
+                            )
                         }
                         TextButton(onClick = {
                             sessionManager.leaveCurrentSeat()
                             selectedSeatForAction = null
                         }) {
-                            Text("Leave Seat", color = SpecOrange)
+                            Text("Leave Seat", color = SpecMembersFg)
                         }
                     } else if (seat.isOccupied) {
                         TextButton(onClick = {
@@ -932,58 +1331,65 @@ fun VoiceRoomScreen(
                             selectedSeatForAction = null
                             onOpenUserProfile(uid, name, avatar)
                         }) {
-                            Text("View Profile", color = SpecNavy)
+                            Text("View Profile", color = SpecTextPrimaryDark)
                         }
                         if (isAdmin && seat.occupantId != room.ownerId) {
-                            TextButton(onClick = {
-                                scope.launch {
-                                    repository.adminMuteSeat(room.id, seat.seatIndex, !seat.mutedByAdmin, seat.occupantName)
+                            if (room.hasAdminPermission(currentUser.id, AdminPermission.MODERATE_AUDIO)) {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        repository.adminMuteSeat(room.id, seat.seatIndex, !seat.mutedByAdmin, seat.occupantName)
+                                    }
+                                    selectedSeatForAction = null
+                                }) {
+                                    Text(if (seat.mutedByAdmin) "Allow Speaker Unmute" else "Mute Speaker", color = SpecTextPrimaryDark)
                                 }
-                                selectedSeatForAction = null
-                            }) {
-                                Text(if (seat.mutedByAdmin) "Allow Speaker Unmute" else "Mute Speaker", color = SpecNavy)
                             }
-                            TextButton(onClick = {
-                                scope.launch { repository.adminRemoveFromSeat(room.id, seat.seatIndex, seat.occupantName) }
-                                selectedSeatForAction = null
-                            }) {
-                                Text("Remove from Seat", color = SpecOrange)
+                            if (room.hasAdminPermission(currentUser.id, AdminPermission.MANAGE_SEATS)) {
+                                TextButton(onClick = {
+                                    scope.launch { repository.adminRemoveFromSeat(room.id, seat.seatIndex, seat.occupantName) }
+                                    selectedSeatForAction = null
+                                }) {
+                                    Text("Remove from Seat", color = SpecMembersFg)
+                                }
                             }
-                            TextButton(onClick = {
-                                scope.launch { repository.adminKickAndBanUser(room.id, seat.occupantId, seat.occupantName, "Removed by admin", seat.seatIndex) }
-                                selectedSeatForAction = null
-                            }) {
-                                Text("Kick & Ban from Room", color = SpecRed)
+                            if (room.hasAdminPermission(currentUser.id, AdminPermission.REMOVE_USERS)) {
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        repository.adminKickAndBanUser(room.id, seat.occupantId, seat.occupantName, "Removed by admin", seat.seatIndex)
+                                    }
+                                    selectedSeatForAction = null
+                                }) {
+                                    Text("Kick & Ban from Room", color = SpecBadgeRed)
+                                }
                             }
                         }
                     }
 
-                    if (isAdmin && !seat.isOccupied) {
+                    if (isAdmin && !seat.isOccupied && room.hasAdminPermission(currentUser.id, AdminPermission.MANAGE_SEATS)) {
                         TextButton(onClick = {
                             scope.launch { repository.adminLockSeat(room.id, seat.seatIndex, !seat.locked) }
                             selectedSeatForAction = null
                         }) {
-                            Text(if (seat.locked) "Unlock Seat" else "Lock Seat", color = SpecCyan)
+                            Text(if (seat.locked) "Unlock Seat" else "Lock Seat", color = SpecPrimaryCyan)
                         }
                     } else if (!seat.isOccupied && seat.locked && !isAdmin) {
-                        Text("This seat is currently locked by the host.", style = typo.body14, color = SpecSlate)
+                        Text("This seat is currently locked by the host.", style = typo.body14, color = SpecTextMutedContrast)
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { selectedSeatForAction = null }) {
-                    Text("Close", color = SpecCyan)
+                    Text("Close", color = SpecPrimaryCyan)
                 }
             }
         )
     }
 
-    // Audio Output Route Dialog
     if (showAudioRouteSheet) {
         AlertDialog(
             onDismissRequest = { showAudioRouteSheet = false },
             containerColor = SpecBg,
-            title = { Text("Audio Output Route", style = typo.heading17, color = SpecNavy) },
+            title = { Text("Audio Output Route", style = typo.heading17, color = SpecTextPrimaryDark) },
             text = {
                 Column {
                     session.availableAudioRoutes.forEach { route ->
@@ -1003,22 +1409,21 @@ fun VoiceRoomScreen(
                                     sessionManager.selectAudioRoute(route)
                                     showAudioRouteSheet = false
                                 },
-                                colors = RadioButtonDefaults.colors(selectedColor = SpecCyan)
+                                colors = RadioButtonDefaults.colors(selectedColor = SpecPrimaryCyan)
                             )
-                            Text(route.label, style = typo.body14, color = SpecNavy)
+                            Text(route.label, style = typo.body14, color = SpecTextPrimaryDark)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showAudioRouteSheet = false }) {
-                    Text("Done", color = SpecCyan)
+                    Text("Done", color = SpecPrimaryCyan)
                 }
             }
         )
     }
 
-    // Fallback Invite Sheet (when callback not provided)
     if (showInviteFallbackSheet) {
         ModalBottomSheet(
             onDismissRequest = { showInviteFallbackSheet = false },
@@ -1031,9 +1436,9 @@ fun VoiceRoomScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Invite Friends", style = typo.heading17, color = SpecNavy)
+                Text("Invite Friends", style = typo.heading17, color = SpecTextPrimaryDark)
                 if (conversations.isEmpty()) {
-                    Text("No active chats yet.", style = typo.body14, color = SpecSlate)
+                    Text("No active chats yet.", style = typo.body14, color = SpecTextMutedContrast)
                 } else {
                     conversations.take(8).forEach { conv ->
                         Row(
@@ -1048,8 +1453,8 @@ fun VoiceRoomScreen(
                         ) {
                             YukiAvatar(imageUrl = conv.avatarUrl, name = conv.title, size = 40.dp)
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(conv.title, style = typo.body16, color = SpecNavy, modifier = Modifier.weight(1f))
-                            Text("Invite", style = typo.body14.copy(fontWeight = FontWeight.SemiBold), color = SpecCyan)
+                            Text(conv.title, style = typo.body16, color = SpecTextPrimaryDark, modifier = Modifier.weight(1f))
+                            Text("Invite", style = typo.body14.copy(fontWeight = FontWeight.SemiBold), color = SpecPrimaryCyan)
                         }
                     }
                 }
@@ -1108,7 +1513,8 @@ fun VoiceRoomScreen(
 private fun VoiceRoomTopMenuSheet(
     room: VoiceRoom,
     isOwner: Boolean,
-    isAdmin: Boolean,
+    canEditRoom: Boolean,
+    banPhotoForMe: Boolean,
     activeAudioRoute: AudioRouteType,
     onSelectMode: (RoomMode) -> Unit,
     onSelectTag: (RoomCategory) -> Unit,
@@ -1116,10 +1522,12 @@ private fun VoiceRoomTopMenuSheet(
     onReportRoom: () -> Unit,
     onExitRoom: () -> Unit,
     onOpenSettings: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onOpenTreasureChest: () -> Unit,
     onOpenAudioRoute: () -> Unit
 ) {
     Surface(
-        color = SpecRoomBg,
+        color = SpecRoomCardDark,
         shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
         shadowElevation = 12.dp,
         modifier = Modifier
@@ -1138,9 +1546,9 @@ private fun VoiceRoomTopMenuSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Room mode",
-                        fontFamily = PoppinsFontFamily,
+                        fontFamily = FigtreeFontFamily,
                         fontSize = 12.sp,
-                        color = Color(0xFF9EA2B3)
+                        color = Color(0xFF9D9EA3)
                     )
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1150,15 +1558,15 @@ private fun VoiceRoomTopMenuSheet(
                             val selected = room.modeEnum() == mode
                             Surface(
                                 shape = CircleShape,
-                                color = if (selected) Color(0xFF3E404C) else Color(0xFF31323A),
-                                border = if (selected) BorderStroke(1.dp, SpecCyan) else null,
+                                color = if (selected) Color(0xFF3E404C) else SpecRoomCharcoal,
+                                border = if (selected) BorderStroke(1.dp, SpecPrimaryCyan) else null,
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable { onSelectMode(mode) }
                             ) {
                                 Text(
                                     text = mode.wireValue,
-                                    fontFamily = PoppinsFontFamily,
+                                    fontFamily = FigtreeFontFamily,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = Color.White,
@@ -1176,10 +1584,10 @@ private fun VoiceRoomTopMenuSheet(
                             val selected = room.categoryEnum() == cat
                             Surface(
                                 shape = CircleShape,
-                                color = if (selected) SpecCyan.copy(alpha = 0.2f) else Color(0xFF31323A),
+                                color = if (selected) SpecPrimaryCyan.copy(alpha = 0.2f) else SpecRoomCharcoal,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (selected) SpecCyan else Color(0xFF454752)
+                                    if (selected) SpecPrimaryCyan else SpecRoomRaisedRim
                                 ),
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -1187,9 +1595,9 @@ private fun VoiceRoomTopMenuSheet(
                             ) {
                                 Text(
                                     text = cat.displayLabel,
-                                    fontFamily = PoppinsFontFamily,
+                                    fontFamily = FigtreeFontFamily,
                                     fontSize = 12.sp,
-                                    color = if (selected) SpecCyan else Color(0xFFB5B8C6),
+                                    color = if (selected) SpecPrimaryCyan else Color(0xFFB5B8C6),
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -1200,36 +1608,62 @@ private fun VoiceRoomTopMenuSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Room function",
-                    fontFamily = PoppinsFontFamily,
+                    text = "Room tools",
+                    fontFamily = FigtreeFontFamily,
                     fontSize = 12.sp,
-                    color = Color(0xFF9EA2B3)
+                    color = Color(0xFF9D9EA3)
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    if (!banPhotoForMe) {
+                        TopSheetFunctionItem(
+                            icon = YukiIconName.GALLERY_OUTLINE,
+                            label = "Photo",
+                            onClick = onPickPhoto,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    TopSheetFunctionItem(
+                        icon = YukiIconName.TREASURE_CHEST,
+                        label = "Chest",
+                        onClick = onOpenTreasureChest,
+                        modifier = Modifier.weight(1f)
+                    )
                     TopSheetFunctionItem(
                         icon = YukiIconName.PERSON_ADD,
-                        label = "Invite Friends",
+                        label = "Invite",
                         onClick = onInviteFriends,
                         modifier = Modifier.weight(1f)
                     )
                     TopSheetFunctionItem(
+                        icon = YukiIconName.SPEAKER_WAVES,
+                        label = activeAudioRoute.label,
+                        onClick = onOpenAudioRoute,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TopSheetFunctionItem(
                         icon = YukiIconName.FLAG_OUTLINE,
-                        label = "Report Room",
+                        label = "Report",
                         onClick = onReportRoom,
                         modifier = Modifier.weight(1f)
                     )
                     TopSheetFunctionItem(
-                        icon = YukiIconName.POWER_OFF,
+                        icon = YukiIconName.POWER_GLYPH,
                         label = "Exit",
-                        tint = SpecRed,
+                        tint = SpecBadgeRed,
                         onClick = onExitRoom,
                         modifier = Modifier.weight(1f)
                     )
-                    if (isAdmin) {
+                    if (canEditRoom) {
                         TopSheetFunctionItem(
                             icon = YukiIconName.SETTINGS_GEAR,
                             label = "Settings",
@@ -1237,13 +1671,9 @@ private fun VoiceRoomTopMenuSheet(
                             modifier = Modifier.weight(1f)
                         )
                     } else {
-                        TopSheetFunctionItem(
-                            icon = YukiIconName.SPEAKER_WAVES,
-                            label = activeAudioRoute.label,
-                            onClick = onOpenAudioRoute,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Spacer(modifier = Modifier.weight(1f))
                     }
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -1269,7 +1699,8 @@ private fun TopSheetFunctionItem(
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF33343B)),
+                .background(SpecRoomCharcoal)
+                .border(1.dp, SpecRoomRaisedRim, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             AppIcon(
@@ -1282,7 +1713,7 @@ private fun TopSheetFunctionItem(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = label,
-            fontFamily = PoppinsFontFamily,
+            fontFamily = FigtreeFontFamily,
             fontSize = 11.sp,
             color = Color.White,
             maxLines = 1,

@@ -10,11 +10,19 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 /**
- * Bundled typography families (§3.2):
- * - Nunito: S2 onboarding & large display/tab titles (weights 400..800)
- * - Poppins: List, chat, settings, labels & body (weights 400..800)
+ * Bundled typography families (§10.1):
+ * - Figtree: Primary UI sans across Feed, Voice Room, Info Sheet, Me/Settings, Gold Shop & Purchase
+ * - Nunito: Rounded display headings, Home R08 entry labels, and modal titles
  * - Noto Sans / Bengali / Kannada / JP / Math bundled in res/font for script fallback
  */
+val FigtreeFontFamily = FontFamily(
+    Font(R.font.figtree, FontWeight.Normal),
+    Font(R.font.figtree, FontWeight.Medium),
+    Font(R.font.figtree, FontWeight.SemiBold),
+    Font(R.font.figtree, FontWeight.Bold),
+    Font(R.font.figtree, FontWeight.ExtraBold)
+)
+
 val NunitoFontFamily = FontFamily(
     Font(R.font.nunito, FontWeight.Normal),
     Font(R.font.nunito, FontWeight.Medium),
@@ -36,11 +44,11 @@ val NotoUnicodeFontFamily = FontFamily(
     Font(R.font.noto_sans, FontWeight.Bold)
 )
 
-val InterFontFamily = PoppinsFontFamily
+val InterFontFamily = FigtreeFontFamily
 
 @Immutable
 data class YukiTypography(
-    // Preserved legacy tokens mapped to §3.2 families & generous line heights for diacritics/Unicode
+    // Legacy & core roles mapped to Figtree + Nunito
     val display28: TextStyle = TextStyle(
         fontFamily = NunitoFontFamily,
         fontWeight = FontWeight.ExtraBold,
@@ -63,49 +71,117 @@ data class YukiTypography(
         letterSpacing = 0.sp
     ),
     val heading17: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
         letterSpacing = 0.sp
     ),
     val button17: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp
     ),
     val body16: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 21.sp,
         letterSpacing = 0.sp
     ),
     val body14: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp
     ),
     val support12: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.sp
     ),
     val meta11: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 15.sp,
         letterSpacing = 0.sp
     ),
 
-    // Exact §3.2 Spec Roles
+    // §10.1 Spec Type Scale
+    val profileName21: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 21.sp,
+        lineHeight = 26.sp
+    ),
+    val sheetTitle20: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 26.sp
+    ),
+    val pageTitle19: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 19.sp,
+        lineHeight = 24.sp
+    ),
+    val bannerTitle18: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp
+    ),
+    val price17: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 17.sp,
+        lineHeight = 22.sp
+    ),
+    val menuRow15: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 21.sp
+    ),
+    val roomBody13: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        lineHeight = 18.sp
+    ),
+    val shortcut12: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
+    val seatName11: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 14.sp
+    ),
+    val roomHeaderId9: TextStyle = TextStyle(
+        fontFamily = FigtreeFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 9.sp,
+        lineHeight = 12.sp
+    ),
+    val roundedLabel15: TextStyle = TextStyle(
+        fontFamily = NunitoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 15.sp,
+        lineHeight = 20.sp
+    ),
+
+    // Existing spec roles
     val tabPageTitle24: TextStyle = TextStyle(
         fontFamily = NunitoFontFamily,
         fontWeight = FontWeight.ExtraBold,
@@ -149,49 +225,49 @@ data class YukiTypography(
         lineHeight = 23.sp
     ),
     val navBarTitle16: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp
     ),
     val listTitle15: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 15.sp,
         lineHeight = 21.sp
     ),
     val listTitle14: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     val chatBubble15: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
         lineHeight = 21.sp
     ),
     val secondary13: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
     val chip11: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 15.sp
     ),
     val badge10: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 10.sp,
         lineHeight = 12.sp
     ),
     val primaryCta15: TextStyle = TextStyle(
-        fontFamily = PoppinsFontFamily,
+        fontFamily = FigtreeFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         lineHeight = 20.sp
@@ -203,7 +279,7 @@ val DefaultYukiTypography = YukiTypography()
 val Typography = Typography(
     headlineMedium = DefaultYukiTypography.tabPageTitle24,
     headlineSmall = DefaultYukiTypography.onboardingHeading22,
-    titleLarge = DefaultYukiTypography.title20,
+    titleLarge = DefaultYukiTypography.sheetTitle20,
     titleMedium = DefaultYukiTypography.navBarTitle16,
     titleSmall = DefaultYukiTypography.listTitle15,
     bodyLarge = DefaultYukiTypography.chatBubble15,

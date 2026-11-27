@@ -180,7 +180,12 @@ enum class YukiIconName {
     SLIDERS_TUNE,                // ICON-FALLBACK
     GLOBE_PUBLIC,                // ICON-FALLBACK
     VIBRATE_PHONE,               // ICON-FALLBACK
-    INBOX_EMPTY                  // ICON-FALLBACK
+    INBOX_EMPTY,                 // ICON-FALLBACK
+    GOLD_COIN_SINGLE,            // ICON-FALLBACK
+    CHAT_BUBBLE_CYAN,            // ICON-FALLBACK
+    OWNER_PERSON_KEY,            // ICON-FALLBACK
+    UPLOAD_IMAGE_ICON,           // ICON-FALLBACK
+    POWER_GLYPH                  // ICON-FALLBACK
 }
 
 private data class PdfAssetSpec(
@@ -964,6 +969,121 @@ private fun FallbackCanvasIcon(
                     lineTo(w * 0.84f, h * 0.56f)
                 }
                 drawPath(tray, color = tint, style = strokeStyle)
+            }
+            YukiIconName.GOLD_COIN_SINGLE -> {
+                // Consistent original Gold coin with NO "$" (R11, R12, Feed balance)
+                val cx = w * 0.50f
+                val cy = h * 0.50f
+                val outerR = w * 0.44f
+                drawCircle(
+                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(Color(0xFFFFEB84), Color(0xFFF6A71B))
+                    ),
+                    radius = outerR,
+                    center = Offset(cx, cy)
+                )
+                drawCircle(
+                    color = Color(0xFFD9840B),
+                    radius = outerR * 0.78f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = w * 0.06f)
+                )
+                // Inner 4-point star emblem
+                val star = Path().apply {
+                    val sr = outerR * 0.42f
+                    val ir = sr * 0.36f
+                    moveTo(cx, cy - sr)
+                    lineTo(cx + ir, cy - ir)
+                    lineTo(cx + sr, cy)
+                    lineTo(cx + ir, cy + ir)
+                    lineTo(cx, cy + sr)
+                    lineTo(cx - ir, cy + ir)
+                    lineTo(cx - sr, cy)
+                    lineTo(cx - ir, cy - ir)
+                    close()
+                }
+                drawPath(star, color = Color(0xFFFFF8D6))
+            }
+            YukiIconName.CHAT_BUBBLE_CYAN -> {
+                // Cyan speech bubble with two white lines (FloatingChatBubble R-spec)
+                val bubble = Path().apply {
+                    moveTo(w * 0.16f, h * 0.24f)
+                    lineTo(w * 0.84f, h * 0.24f)
+                    quadraticTo(w * 0.90f, h * 0.24f, w * 0.90f, h * 0.32f)
+                    lineTo(w * 0.90f, h * 0.68f)
+                    quadraticTo(w * 0.90f, h * 0.76f, w * 0.82f, h * 0.76f)
+                    lineTo(w * 0.42f, h * 0.76f)
+                    lineTo(w * 0.24f, h * 0.88f)
+                    lineTo(w * 0.28f, h * 0.76f)
+                    lineTo(w * 0.18f, h * 0.76f)
+                    quadraticTo(w * 0.10f, h * 0.76f, w * 0.10f, h * 0.68f)
+                    lineTo(w * 0.10f, h * 0.32f)
+                    quadraticTo(w * 0.10f, h * 0.24f, w * 0.16f, h * 0.24f)
+                    close()
+                }
+                drawPath(bubble, color = Color(0xFF01CCF9))
+                val lineStroke = (w * 0.085f).coerceAtLeast(2f)
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w * 0.28f, h * 0.44f),
+                    end = Offset(w * 0.72f, h * 0.44f),
+                    strokeWidth = lineStroke,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w * 0.28f, h * 0.58f),
+                    end = Offset(w * 0.56f, h * 0.58f),
+                    strokeWidth = lineStroke,
+                    cap = StrokeCap.Round
+                )
+            }
+            YukiIconName.OWNER_PERSON_KEY -> {
+                drawCircle(tint, radius = w * 0.14f, center = Offset(w * 0.40f, h * 0.32f), style = strokeStyle)
+                val arc = Path().apply {
+                    moveTo(w * 0.18f, h * 0.78f)
+                    quadraticTo(w * 0.40f, h * 0.54f, w * 0.60f, h * 0.78f)
+                }
+                drawPath(arc, color = tint, style = strokeStyle)
+                drawCircle(tint, radius = w * 0.10f, center = Offset(w * 0.74f, h * 0.46f), style = Stroke(stroke * 0.9f))
+                drawLine(tint, Offset(w * 0.74f, h * 0.56f), Offset(w * 0.74f, h * 0.78f), stroke * 0.9f, StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.74f, h * 0.70f), Offset(w * 0.84f, h * 0.70f), stroke * 0.9f, StrokeCap.Round)
+            }
+            YukiIconName.UPLOAD_IMAGE_ICON -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.16f, h * 0.20f),
+                    size = Size(w * 0.68f, h * 0.60f),
+                    cornerRadius = CornerRadius(w * 0.10f),
+                    style = strokeStyle
+                )
+                drawCircle(tint, radius = w * 0.06f, center = Offset(w * 0.34f, h * 0.38f))
+                val hills = Path().apply {
+                    moveTo(w * 0.22f, h * 0.70f)
+                    lineTo(w * 0.42f, h * 0.48f)
+                    lineTo(w * 0.56f, h * 0.62f)
+                    lineTo(w * 0.66f, h * 0.52f)
+                    lineTo(w * 0.78f, h * 0.70f)
+                }
+                drawPath(hills, color = tint, style = strokeStyle)
+            }
+            YukiIconName.POWER_GLYPH -> {
+                drawArc(
+                    color = tint,
+                    startAngle = -52f,
+                    sweepAngle = 284f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.22f, h * 0.24f),
+                    size = Size(w * 0.56f, h * 0.56f),
+                    style = Stroke(width = (w * 0.12f).coerceAtLeast(2.2f), cap = StrokeCap.Round)
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(w * 0.50f, h * 0.16f),
+                    end = Offset(w * 0.50f, h * 0.46f),
+                    strokeWidth = (w * 0.12f).coerceAtLeast(2.2f),
+                    cap = StrokeCap.Round
+                )
             }
             else -> {
                 // Should never hit for PDF-backed variants; draw crisp circle outline

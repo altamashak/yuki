@@ -1,17 +1,6 @@
 package com.example
 
 import android.content.Context
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,12 +22,15 @@ import com.example.model.*
 import com.example.ui.components.VoiceRoomMiniPlayer
 import com.example.ui.components.YukiBottomNavBar
 import com.example.ui.components.YukiBottomNavItemData
+import com.example.ui.components.YukiIconName
 import com.example.ui.components.YukiPinBoxes
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CompleteProfileScreen
 import com.example.ui.screens.NotificationSettingsScreen
 import com.example.ui.screens.groupContactsAlphabetically
 import com.example.ui.screens.voiceroom.CreateVoiceRoomScreen
+import com.example.ui.screens.voiceroom.OwnerEndRoomConfirmDialog
+import com.example.ui.screens.voiceroom.OwnerLeaveRoomDialog
 import com.example.ui.screens.voiceroom.RoomSettingsScreen
 import com.example.ui.screens.voiceroom.VoiceRoomDiscoverScreen
 import com.example.ui.theme.YukiTheme
@@ -117,24 +109,24 @@ class VoiceRoomRobolectricTest {
             YukiBottomNavItemData(
                 id = "HOME",
                 label = "Home",
-                selectedIcon = Icons.Filled.Home,
-                unselectedIcon = Icons.Outlined.Home,
+                selectedIcon = YukiIconName.NAV_WEPLAY,
+                unselectedIcon = YukiIconName.NAV_WEPLAY,
                 selectedIconRes = R.drawable.ic_nav_home_filled,
                 unselectedIconRes = R.drawable.ic_nav_home
             ),
             YukiBottomNavItemData(
                 id = "VOICE_ROOMS",
                 label = "Voice Rooms",
-                selectedIcon = Icons.Filled.GraphicEq,
-                unselectedIcon = Icons.Outlined.GraphicEq,
+                selectedIcon = YukiIconName.NAV_VOICE_ROOM,
+                unselectedIcon = YukiIconName.NAV_VOICE_ROOM,
                 selectedIconRes = R.drawable.ic_nav_voice_room_filled,
                 unselectedIconRes = R.drawable.ic_nav_voice_room
             ),
             YukiBottomNavItemData(
                 id = "CHATS",
                 label = "Chats",
-                selectedIcon = Icons.Filled.ChatBubble,
-                unselectedIcon = Icons.Outlined.ChatBubbleOutline,
+                selectedIcon = YukiIconName.NAV_CHATS,
+                unselectedIcon = YukiIconName.NAV_CHATS,
                 unreadCount = 3,
                 selectedIconRes = R.drawable.ic_nav_chats_filled,
                 unselectedIconRes = R.drawable.ic_nav_chats
@@ -142,8 +134,8 @@ class VoiceRoomRobolectricTest {
             YukiBottomNavItemData(
                 id = "MOMENTS",
                 label = "Moments",
-                selectedIcon = Icons.Filled.Explore,
-                unselectedIcon = Icons.Outlined.Explore,
+                selectedIcon = YukiIconName.NAV_DISCOVER,
+                unselectedIcon = YukiIconName.NAV_DISCOVER,
                 showDot = true,
                 selectedIconRes = R.drawable.ic_nav_moments_filled,
                 unselectedIconRes = R.drawable.ic_nav_moments
@@ -151,8 +143,8 @@ class VoiceRoomRobolectricTest {
             YukiBottomNavItemData(
                 id = "PROFILE",
                 label = "Profile",
-                selectedIcon = Icons.Filled.Person,
-                unselectedIcon = Icons.Outlined.PersonOutline,
+                selectedIcon = YukiIconName.NAV_ME,
+                unselectedIcon = YukiIconName.NAV_ME,
                 selectedIconRes = R.drawable.ic_nav_profile_filled,
                 unselectedIconRes = R.drawable.ic_nav_profile
             )
@@ -309,7 +301,7 @@ class VoiceRoomRobolectricTest {
         }
 
         composeRule.onNodeWithText("Anime Discussion").assertIsDisplayed()
-        composeRule.onNodeWithText("Live").assertIsDisplayed()
+        composeRule.onNodeWithTag("mini_player_live_dot", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("mini_player_close_button").performClick()
         assertTrue(leaveRequested)
         composeRule.onNodeWithTag("voice_room_mini_player").performClick()
@@ -317,7 +309,7 @@ class VoiceRoomRobolectricTest {
     }
 
     @Test
-    fun `room settings excludes partner seat and displays supported controls for owner`() {
+    fun `room settings includes partner seat and displays supported controls for owner`() {
         val room = VoiceRoom(
             id = "room_551234",
             publicRoomId = "551234",
@@ -340,10 +332,11 @@ class VoiceRoomRobolectricTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_room_title_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_partner_seat_row").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_partner_seat_switch").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_ban_text_switch").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_ban_photo_switch").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_password_switch").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("settings_partner_seat_row").assertDoesNotExist()
     }
 
     @Test
@@ -470,5 +463,48 @@ class VoiceRoomRobolectricTest {
         assertEquals("YukiChan", submittedName)
         assertEquals("Female", submittedGender)
         assertEquals("18+", submittedAge)
+    }
+
+    @Test
+    fun `owner leave dialog presents leave room and end room for everyone options`() {
+        var leftRoom = false
+        var endedRoom = false
+
+        composeRule.setContent {
+            YukiTheme {
+                OwnerLeaveRoomDialog(
+                    hasAuthorisedAdmin = true,
+                    onLeave = { leftRoom = true },
+                    onEndRoomForEveryone = { endedRoom = true },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Leave Voice Room?").assertIsDisplayed()
+        composeRule.onNodeWithTag("owner_dialog_leave_button").performClick()
+        assertTrue(leftRoom)
+        composeRule.onNodeWithTag("owner_dialog_end_all_button").performClick()
+        assertTrue(endedRoom)
+    }
+
+    @Test
+    fun `owner end room confirm dialog triggers endRoomForEveryone`() {
+        var confirmedEnd = false
+
+        composeRule.setContent {
+            YukiTheme {
+                OwnerEndRoomConfirmDialog(
+                    onConfirmEndForEveryone = { confirmedEnd = true },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("End room for everyone?").assertIsDisplayed()
+        composeRule.onNodeWithText("End room").performClick()
+        assertTrue(confirmedEnd)
     }
 }

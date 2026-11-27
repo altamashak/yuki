@@ -19,17 +19,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -43,9 +32,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.*
 import com.example.model.*
 import com.example.ui.components.CallOverlay
+import com.example.ui.components.ComponentGalleryScreen
+import com.example.ui.components.FloatingChatBubble
 import com.example.ui.components.VoiceRoomMiniPlayer
 import com.example.ui.components.YukiBottomNavBar
 import com.example.ui.components.YukiBottomNavItemData
+import com.example.ui.components.YukiIconName
 import com.example.ui.components.YukiLoading
 import com.example.ui.screens.*
 import com.example.ui.screens.voiceroom.*
@@ -188,7 +180,18 @@ enum class SubScreen {
     HIDDEN_CHATS,
     CREATE_VOICE_ROOM,
     VOICE_ROOM_ACTIVE,
-    VOICE_ROOM_SETTINGS
+    VOICE_ROOM_SETTINGS,
+    VOICE_ROOM_ADMINS,
+    RANKING,
+    TASKS,
+    FRIENDS,
+    EVENTS,
+    MYSTERY_SOCIETY,
+    WALLET,
+    GOLD_SHOP,
+    GOLD_PURCHASE,
+    GOLD_ORDER_HISTORY,
+    COMPONENT_GALLERY
 }
 
 @Composable
@@ -226,6 +229,17 @@ fun YukiApp(
     val notifMessages by repository.notifMessages.collectAsStateWithLifecycle()
     val notifSound by repository.notifSound.collectAsStateWithLifecycle()
     val notifVibrate by repository.notifVibrate.collectAsStateWithLifecycle()
+    val coinBalance by repository.coinBalance.collectAsStateWithLifecycle()
+    val walletTransactions by repository.walletTransactions.collectAsStateWithLifecycle()
+    val dailyTasks by repository.dailyTasks.collectAsStateWithLifecycle()
+    val rankingEntries by repository.rankingEntries.collectAsStateWithLifecycle()
+    val events by repository.events.collectAsStateWithLifecycle()
+    val goldShopConfig by repository.goldShopConfig.collectAsStateWithLifecycle()
+    val goldOrders by repository.goldOrders.collectAsStateWithLifecycle()
+    val activeGoldOrder by repository.activeGoldOrder.collectAsStateWithLifecycle()
+    val bubbleNormX by repository.bubbleNormX.collectAsStateWithLifecycle()
+    val bubbleNormY by repository.bubbleNormY.collectAsStateWithLifecycle()
+    var reservedMiniPlayerRect by remember { mutableStateOf<ReservedZoneRect?>(null) }
 
     // Voice Room session state
     val activeVoiceSession by sessionManager.activeSession.collectAsStateWithLifecycle()
@@ -294,15 +308,20 @@ fun YukiApp(
     // Sync active room expand/close with subScreen
     LaunchedEffect(activeVoiceSession?.roomId, activeVoiceSession?.isMinimised) {
         val session = activeVoiceSession
+        if (session == null || !session.isMinimised) {
+            reservedMiniPlayerRect = null
+        }
         if (session == null) {
             if (subScreen == SubScreen.VOICE_ROOM_ACTIVE ||
                 subScreen == SubScreen.VOICE_ROOM_SETTINGS ||
+                subScreen == SubScreen.VOICE_ROOM_ADMINS ||
                 subScreen == SubScreen.INVITE_FRIENDS_TO_ROOM
             ) {
                 subScreen = SubScreen.NONE
             }
         } else if (!session.isMinimised &&
             subScreen != SubScreen.VOICE_ROOM_SETTINGS &&
+            subScreen != SubScreen.VOICE_ROOM_ADMINS &&
             subScreen != SubScreen.USER_PROFILE &&
             subScreen != SubScreen.INVITE_FRIENDS_TO_ROOM
         ) {
@@ -359,7 +378,10 @@ fun YukiApp(
                 GoogleSignInHelper.signOut(
                     credentialManager = credentialManager,
                     scope = scope,
-                    beforeSignOutCleanup = { sessionManager.leaveActiveRoomSuspend() },
+                    beforeSignOutCleanup = {
+                        sessionManager.leaveActiveRoomSuspend()
+                        repository.clearBubblePosition()
+                    },
                     onSignOutComplete = {}
                 )
             }
@@ -438,24 +460,24 @@ fun YukiApp(
                             YukiBottomNavItemData(
                                 id = YukiNavTab.HOME.name,
                                 label = "Home",
-                                selectedIcon = Icons.Filled.Home,
-                                unselectedIcon = Icons.Outlined.Home,
+                                selectedIcon = YukiIconName.NAV_WEPLAY,
+                                unselectedIcon = YukiIconName.NAV_WEPLAY,
                                 selectedIconRes = R.drawable.ic_nav_home_filled,
                                 unselectedIconRes = R.drawable.ic_nav_home
                             ),
                             YukiBottomNavItemData(
                                 id = YukiNavTab.VOICE_ROOMS.name,
                                 label = "Voice Rooms",
-                                selectedIcon = Icons.Filled.GraphicEq,
-                                unselectedIcon = Icons.Outlined.GraphicEq,
+                                selectedIcon = YukiIconName.NAV_VOICE_ROOM,
+                                unselectedIcon = YukiIconName.NAV_VOICE_ROOM,
                                 selectedIconRes = R.drawable.ic_nav_voice_room_filled,
                                 unselectedIconRes = R.drawable.ic_nav_voice_room
                             ),
                             YukiBottomNavItemData(
                                 id = YukiNavTab.CHATS.name,
                                 label = "Chats",
-                                selectedIcon = Icons.Filled.ChatBubble,
-                                unselectedIcon = Icons.Outlined.ChatBubbleOutline,
+                                selectedIcon = YukiIconName.NAV_CHATS,
+                                unselectedIcon = YukiIconName.NAV_CHATS,
                                 unreadCount = totalUnread,
                                 selectedIconRes = R.drawable.ic_nav_chats_filled,
                                 unselectedIconRes = R.drawable.ic_nav_chats
@@ -463,8 +485,8 @@ fun YukiApp(
                             YukiBottomNavItemData(
                                 id = YukiNavTab.MOMENTS.name,
                                 label = "Moments",
-                                selectedIcon = Icons.Filled.Explore,
-                                unselectedIcon = Icons.Outlined.Explore,
+                                selectedIcon = YukiIconName.NAV_DISCOVER,
+                                unselectedIcon = YukiIconName.NAV_DISCOVER,
                                 showDot = hasUnviewedMoment,
                                 selectedIconRes = R.drawable.ic_nav_moments_filled,
                                 unselectedIconRes = R.drawable.ic_nav_moments
@@ -472,8 +494,8 @@ fun YukiApp(
                             YukiBottomNavItemData(
                                 id = YukiNavTab.PROFILE.name,
                                 label = "Profile",
-                                selectedIcon = Icons.Filled.Person,
-                                unselectedIcon = Icons.Outlined.PersonOutline,
+                                selectedIcon = YukiIconName.NAV_ME,
+                                unselectedIcon = YukiIconName.NAV_ME,
                                 selectedIconRes = R.drawable.ic_nav_profile_filled,
                                 unselectedIconRes = R.drawable.ic_nav_profile
                             )
@@ -671,6 +693,18 @@ fun YukiApp(
                                 },
                                 onOpenInviteFriends = {
                                     subScreen = SubScreen.INVITE_FRIENDS_TO_ROOM
+                                },
+                                onOpenEvents = {
+                                    sessionManager.minimiseRoom()
+                                    subScreen = SubScreen.EVENTS
+                                },
+                                onOpenGoldShop = {
+                                    sessionManager.minimiseRoom()
+                                    subScreen = SubScreen.GOLD_SHOP
+                                },
+                                coinBalance = coinBalance.toLong(),
+                                onSpendCoins = { amount ->
+                                    repository.spendCoins(amount.toInt(), "Voice Room Gift")
                                 }
                             )
                         } else {
@@ -708,7 +742,34 @@ fun YukiApp(
                                     }
                                     res
                                 },
+                                onOpenAdmins = {
+                                    subScreen = SubScreen.VOICE_ROOM_ADMINS
+                                },
                                 onBack = { subScreen = SubScreen.VOICE_ROOM_ACTIVE }
+                            )
+                        } else {
+                            LaunchedEffect(Unit) { subScreen = SubScreen.NONE }
+                        }
+                    }
+
+                    SubScreen.VOICE_ROOM_ADMINS -> {
+                        val session = activeVoiceSession
+                        if (session != null) {
+                            AdminsScreen(
+                                room = session.room,
+                                members = voiceRoomMembers,
+                                isOwner = session.room.isOwner(effectiveUser.id),
+                                onToggleAdmin = { uid, makeAdmin ->
+                                    scope.launch {
+                                        voiceRoomRepository.toggleAdminRole(session.roomId, uid, makeAdmin)
+                                    }
+                                },
+                                onUpdateAdminPermissions = { uid, perms ->
+                                    scope.launch {
+                                        voiceRoomRepository.updateAdminPermissions(session.roomId, uid, perms)
+                                    }
+                                },
+                                onBack = { subScreen = SubScreen.VOICE_ROOM_SETTINGS }
                             )
                         } else {
                             LaunchedEffect(Unit) { subScreen = SubScreen.NONE }
@@ -1213,6 +1274,7 @@ fun YukiApp(
                                     scope = scope,
                                     beforeSignOutCleanup = {
                                         sessionManager.leaveActiveRoomSuspend()
+                                        repository.clearBubblePosition()
                                     },
                                     onSignOutComplete = {
                                         Toast.makeText(context, "Signed out of 雪 YUKI", Toast.LENGTH_SHORT).show()
@@ -1222,6 +1284,7 @@ fun YukiApp(
                             onDeleteAccount = {
                                 scope.launch {
                                     sessionManager.leaveActiveRoomSuspend()
+                                    repository.clearBubblePosition()
                                     repository.deleteAccount {
                                         Toast.makeText(context, "Account session cleared", Toast.LENGTH_SHORT).show()
                                     }
@@ -1290,6 +1353,140 @@ fun YukiApp(
                         )
                     }
 
+                    SubScreen.RANKING -> {
+                        RankingScreen(
+                            entries = rankingEntries,
+                            currentUserId = effectiveUser.id,
+                            onUserClick = { userId ->
+                                activeProfileUserId = userId
+                                returnToVoiceRoomAfterProfile = false
+                                subScreen = SubScreen.USER_PROFILE
+                            },
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
+                    SubScreen.TASKS -> {
+                        TasksScreen(
+                            tasks = dailyTasks,
+                            coinBalance = coinBalance,
+                            onClaimTask = { taskId -> repository.claimTask(taskId) },
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
+                    SubScreen.FRIENDS -> {
+                        FriendsScreen(
+                            contacts = contacts,
+                            onOpenProfile = { userId ->
+                                activeProfileUserId = userId
+                                returnToVoiceRoomAfterProfile = false
+                                subScreen = SubScreen.USER_PROFILE
+                            },
+                            onMessageContact = { contact ->
+                                var conv = conversations.find { !it.isGroup && it.title == contact.name }
+                                if (conv == null) {
+                                    repository.addContact(contact)
+                                    conv = repository.conversations.value.find { !it.isGroup && it.title == contact.name }
+                                }
+                                activeConversation = conv
+                                subScreen = SubScreen.CONVERSATION
+                            },
+                            onAddFriend = { subScreen = SubScreen.ADD_CONTACT },
+                            onRemoveContact = { contactId -> repository.removeContact(contactId) },
+                            onBlockContact = { contact -> repository.blockUser(contact) },
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
+                    SubScreen.EVENTS -> {
+                        EventsScreen(
+                            events = events,
+                            onToggleJoin = { eventId -> repository.toggleJoinEvent(eventId) },
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
+                    SubScreen.MYSTERY_SOCIETY -> {
+                        MysterySocietyScreen(
+                            onEnterMysteryRoom = {
+                                val roomsList = (discoverState as? UiState.Success)?.data.orEmpty()
+                                val targetRoom = roomsList.firstOrNull {
+                                    it.title.contains("Mystery", ignoreCase = true)
+                                } ?: roomsList.firstOrNull()
+                                if (targetRoom != null) {
+                                    attemptJoinRoom(targetRoom)
+                                } else {
+                                    subScreen = SubScreen.NONE
+                                    currentTab = YukiNavTab.VOICE_ROOMS
+                                }
+                            },
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
+                    SubScreen.WALLET -> {
+                        WalletScreen(
+                            coinBalance = coinBalance,
+                            transactions = walletTransactions,
+                            onRecharge = { subScreen = SubScreen.GOLD_SHOP },
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
+                    SubScreen.GOLD_SHOP -> {
+                        GoldShopScreen(
+                            coinBalance = coinBalance,
+                            config = goldShopConfig,
+                            onSelectPackage = { pkg ->
+                                repository.createGoldOrder(pkg)
+                                    .onSuccess { subScreen = SubScreen.GOLD_PURCHASE }
+                                    .onFailure { err ->
+                                        Toast.makeText(
+                                            context,
+                                            err.message ?: "Payment unavailable",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                            },
+                            onOpenHistory = { subScreen = SubScreen.GOLD_ORDER_HISTORY },
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
+                    SubScreen.GOLD_PURCHASE -> {
+                        GoldPurchaseScreen(
+                            order = activeGoldOrder,
+                            coinBalance = coinBalance,
+                            config = goldShopConfig,
+                            onSubmitProof = { id, uri, utr, dateNote, mime, size, confirmed ->
+                                repository.submitGoldPaymentProof(id, uri, utr, dateNote, mime, size, confirmed)
+                            },
+                            onExpireCheck = { orderId ->
+                                repository.expireGoldOrderIfNeeded(orderId)
+                            },
+                            onOpenHistory = { subScreen = SubScreen.GOLD_ORDER_HISTORY },
+                            onBack = { subScreen = SubScreen.GOLD_SHOP }
+                        )
+                    }
+
+                    SubScreen.GOLD_ORDER_HISTORY -> {
+                        GoldPurchaseHistoryScreen(
+                            orders = goldOrders,
+                            onSelectOrder = { order ->
+                                repository.selectActiveGoldOrder(order.id)
+                                subScreen = SubScreen.GOLD_PURCHASE
+                            },
+                            onBack = { subScreen = SubScreen.GOLD_SHOP }
+                        )
+                    }
+
+                    SubScreen.COMPONENT_GALLERY -> {
+                        ComponentGalleryScreen(
+                            onBack = { subScreen = SubScreen.NONE }
+                        )
+                    }
+
                     SubScreen.NONE -> {
                         HorizontalPager(
                             state = pagerState,
@@ -1301,6 +1498,9 @@ fun YukiApp(
                                     val discoverRooms = when (val state = discoverState) {
                                         is UiState.Success -> state.data
                                         else -> emptyList()
+                                    }
+                                    val pendingTasksCount = remember(dailyTasks) {
+                                        dailyTasks.count { !it.claimed && it.progress >= it.target }
                                     }
                                     HomeFeedScreen(
                                         currentUser = currentUser,
@@ -1334,13 +1534,20 @@ fun YukiApp(
                                         onOpenQrScanner = { subScreen = SubScreen.QR_SCANNER },
                                         onCreateVoiceRoom = { subScreen = SubScreen.CREATE_VOICE_ROOM },
                                         onCreateMoment = { subScreen = SubScreen.MOMENT_COMPOSER },
-                                        onOpenContacts = { subScreen = SubScreen.CONTACTS_LIST },
+                                        onOpenContacts = { subScreen = SubScreen.FRIENDS },
                                         commentsMap = momentComments,
                                         onLikeMoment = { repository.toggleLikeMoment(it) },
                                         onSaveMoment = { repository.toggleSaveMoment(it) },
                                         onAddComment = { momentId, text -> repository.addMomentComment(momentId, text) },
                                         onFollowToggle = { repository.toggleFollowUser(it) },
-                                        onDeleteOwnMoment = { repository.deleteOwnMoment(it) }
+                                        onDeleteOwnMoment = { repository.deleteOwnMoment(it) },
+                                        onOpenWallet = { subScreen = SubScreen.GOLD_SHOP },
+                                        onOpenRanking = { subScreen = SubScreen.RANKING },
+                                        onOpenTasks = { subScreen = SubScreen.TASKS },
+                                        onOpenEvents = { subScreen = SubScreen.EVENTS },
+                                        onOpenMysterySociety = { subScreen = SubScreen.MYSTERY_SOCIETY },
+                                        coinBalance = coinBalance,
+                                        pendingTasksCount = pendingTasksCount
                                     )
                                 }
 
@@ -1513,7 +1720,13 @@ fun YukiApp(
                                             bio = currentUser?.bio ?: "",
                                             avatarUrl = url
                                         )
-                                    }
+                                    },
+                                    coinBalance = coinBalance.toLong(),
+                                    visitorsCount = visitors.size,
+                                    onOpenWallet = { subScreen = SubScreen.GOLD_SHOP },
+                                    onOpenRanking = { subScreen = SubScreen.RANKING },
+                                    onOpenTasks = { subScreen = SubScreen.TASKS },
+                                    onOpenComponentGallery = { subScreen = SubScreen.COMPONENT_GALLERY }
                                 )
                             }
                         }
@@ -1529,6 +1742,7 @@ fun YukiApp(
         if (minimisedSession != null &&
             minimisedSession.isMinimised &&
             subScreen != SubScreen.VOICE_ROOM_SETTINGS &&
+            subScreen != SubScreen.VOICE_ROOM_ADMINS &&
             subScreen != SubScreen.INVITE_FRIENDS_TO_ROOM
         ) {
             VoiceRoomMiniPlayer(
@@ -1543,19 +1757,95 @@ fun YukiApp(
                 },
                 onPositionChanged = { xFrac, yFrac ->
                     sessionManager.saveMiniPlayerPosition(xFrac, yFrac)
+                },
+                onBoundsChanged = { rect ->
+                    reservedMiniPlayerRect = rect
                 }
             )
         }
 
-        // Global Leave Confirmation ("Leave <Room Name>?")
+        // Global Floating Chat Bubble Overlay (§6B)
+        val unreadConversations = remember(conversations) {
+            conversations.filter { !it.isHidden && it.unreadCount > 0 }
+        }
+        val totalUnreadBubble = remember(unreadConversations) {
+            unreadConversations.sumOf { it.unreadCount }
+        }
+        val bubbleVisible = goldShopConfig.floatingChatBubbleEnabled &&
+            subScreen != SubScreen.VOICE_ROOM_ACTIVE &&
+            subScreen != SubScreen.VOICE_ROOM_SETTINGS &&
+            subScreen != SubScreen.VOICE_ROOM_ADMINS &&
+            subScreen != SubScreen.INVITE_FRIENDS_TO_ROOM &&
+            subScreen != SubScreen.GOLD_PURCHASE &&
+            subScreen != SubScreen.CONVERSATION
+        FloatingChatBubble(
+            visible = bubbleVisible,
+            totalUnread = totalUnreadBubble,
+            normX = bubbleNormX,
+            normY = bubbleNormY,
+            reservedZones = remember(reservedMiniPlayerRect) { listOfNotNull(reservedMiniPlayerRect) },
+            hasBottomBar = subScreen == SubScreen.NONE,
+            onPositionChanged = { nx, ny -> repository.setBubblePosition(nx, ny) },
+            onClick = {
+                if (unreadConversations.size == 1) {
+                    activeConversation = unreadConversations.first()
+                    subScreen = SubScreen.CONVERSATION
+                } else {
+                    subScreen = SubScreen.NONE
+                    currentTab = YukiNavTab.CHATS
+                }
+            }
+        )
+
+        // Global Leave Confirmation ("Leave <Room Name>?" or Owner Continuation choices)
         if (minimisedSession != null && minimisedSession.showLeaveConfirmDialog) {
-            LeaveRoomConfirmDialog(
-                roomTitle = minimisedSession.room.title,
-                onConfirmLeave = {
+            if (minimisedSession.room.isOwner(effectiveUser.id)) {
+                OwnerLeaveRoomDialog(
+                    hasAuthorisedAdmin = sessionManager.hasAuthorisedAdminPresent(),
+                    onLeave = {
+                        sessionManager.dismissLeaveConfirm()
+                        sessionManager.leaveActiveRoom()
+                        if (subScreen == SubScreen.VOICE_ROOM_ACTIVE ||
+                            subScreen == SubScreen.VOICE_ROOM_SETTINGS ||
+                            subScreen == SubScreen.VOICE_ROOM_ADMINS ||
+                            subScreen == SubScreen.INVITE_FRIENDS_TO_ROOM
+                        ) {
+                            subScreen = SubScreen.NONE
+                        }
+                    },
+                    onEndRoomForEveryone = {
+                        sessionManager.requestOwnerEndConfirm()
+                    },
+                    onDismiss = { sessionManager.dismissLeaveConfirm() }
+                )
+            } else {
+                LeaveRoomConfirmDialog(
+                    roomTitle = minimisedSession.room.title,
+                    onConfirmLeave = {
+                        sessionManager.dismissLeaveConfirm()
+                        sessionManager.leaveActiveRoom()
+                        if (subScreen == SubScreen.VOICE_ROOM_ACTIVE ||
+                            subScreen == SubScreen.VOICE_ROOM_SETTINGS ||
+                            subScreen == SubScreen.VOICE_ROOM_ADMINS ||
+                            subScreen == SubScreen.INVITE_FRIENDS_TO_ROOM
+                        ) {
+                            subScreen = SubScreen.NONE
+                        }
+                    },
+                    onDismiss = { sessionManager.dismissLeaveConfirm() }
+                )
+            }
+        }
+
+        // Owner End Room for Everyone Confirmation Dialog
+        if (minimisedSession != null && minimisedSession.showOwnerEndConfirmDialog) {
+            OwnerEndRoomConfirmDialog(
+                onConfirmEndForEveryone = {
                     sessionManager.dismissLeaveConfirm()
-                    sessionManager.leaveActiveRoom()
+                    sessionManager.endRoomForEveryone()
                     if (subScreen == SubScreen.VOICE_ROOM_ACTIVE ||
                         subScreen == SubScreen.VOICE_ROOM_SETTINGS ||
+                        subScreen == SubScreen.VOICE_ROOM_ADMINS ||
                         subScreen == SubScreen.INVITE_FRIENDS_TO_ROOM
                     ) {
                         subScreen = SubScreen.NONE

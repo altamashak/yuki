@@ -129,9 +129,182 @@ class YukiRepository(private val context: Context) {
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _goldShopConfig = MutableStateFlow(
+        GoldShopFeatureConfig(
+            qrPaymentEnabled = false, // §8.0 Release Blocker: OFF by default until verified billing flag
+            qrAssetPresent = checkQrAssetPresent()
+        )
+    )
+    val goldShopConfig: StateFlow<GoldShopFeatureConfig> = _goldShopConfig.asStateFlow()
+
+    private val _goldOrders = MutableStateFlow<List<GoldOrder>>(emptyList())
+    val goldOrders: StateFlow<List<GoldOrder>> = _goldOrders.asStateFlow()
+
+    private val _activeGoldOrder = MutableStateFlow<GoldOrder?>(null)
+    val activeGoldOrder: StateFlow<GoldOrder?> = _activeGoldOrder.asStateFlow()
+
+    private val _bubbleNormX = MutableStateFlow(prefs.getFloat("floating_bubble_x", 0.88f))
+    val bubbleNormX: StateFlow<Float> = _bubbleNormX.asStateFlow()
+
+    private val _bubbleNormY = MutableStateFlow(prefs.getFloat("floating_bubble_y", 0.56f))
+    val bubbleNormY: StateFlow<Float> = _bubbleNormY.asStateFlow()
+
     init {
         initFirebase()
         initCleanSession()
+    }
+
+    private fun checkQrAssetPresent(): Boolean {
+        return runCatching {
+            context.applicationContext.assets.open("payment_qr.png").use { true }
+        }.getOrDefault(false)
+    }
+
+    fun setBubblePosition(normX: Float, normY: Float) {
+        val cx = normX.coerceIn(0.04f, 0.96f)
+        val cy = normY.coerceIn(0.08f, 0.90f)
+        _bubbleNormX.value = cx
+        _bubbleNormY.value = cy
+        prefs.edit()
+            .putFloat("floating_bubble_x", cx)
+            .putFloat("floating_bubble_y", cy)
+            .apply()
+    }
+
+    fun clearBubblePosition() {
+        _bubbleNormX.value = 0.88f
+        _bubbleNormY.value = 0.56f
+        prefs.edit()
+            .remove("floating_bubble_x")
+            .remove("floating_bubble_y")
+            .apply()
+    }
+
+    /**
+     * Gold Shop QR Purchase flow (§8). Fail-closed:
+     * - Returns failure when qrPaymentEnabled == false or payment_qr.png asset is missing.
+     * - Never auto-approves or credits Gold balance on proof submission.
+     */
+    fun createGoldOrder(pkg: GoldPackage): Result<GoldOrder> {
+        val cfg = _goldShopConfig.value
+        val qrPresent = checkQrAssetPresent()
+        if (cfg.qrAssetPresent != qrPresent) {
+            _goldShopConfig.value = cfg.copy(qrAssetPresent = qrPresent)
+        }
+        if (!cfg.qrPaymentEnabled || !qrPresent) {
+            return Result.failure(
+                IllegalStateException("Payment unavailable. Direct UPI QR payments are disabled until verified merchant billing is active.")
+            )
+        }
+        val uid = _currentUser.value?.id.orEmpty()
+        if (uid.isBlank()) {
+            return Result.failure(IllegalStateException("Please sign in before purchasing Gold."))
+        }
+        val now = System.currentTimeMillis()
+        val order = GoldOrder(
+            id = "YKG-${now.toString().takeLast(6)}-${100 + random.nextInt(900)}",
+            userId = uid,
+            packageId = pkg.id,
+            baseGold = pkg.baseGold,
+            bonusGold = pkg.bonusGold,
+            totalGold = pkg.totalGold,
+            amountPaise = pkg.amountPaise,
+            priceInr = pkg.priceInr,
+            status = GoldOrderStatus.AWAITING_PAYMENT,
+            createdAtMs = now,
+            expiresAtMs = now + 15 * 60_000L
+        )
+        _goldOrders.value = listOf(order) + _goldOrders.value
+        _activeGoldOrder.value = order
+        return Result.success(order)
+    }
+
+    fun selectActiveGoldOrder(orderId: String) {
+        _activeGoldOrder.value = _goldOrders.value.find { it.id == orderId }
+    }
+
+    fun validateProofAttachment(
+        mimeType: String?,
+        sizeBytes: Long,
+        utr: String,
+        confirmedPaid: Boolean
+    ): Result<String> {
+        val cleanUtr = utr.trim()
+        if (!confirmedPaid) {
+            return Result.failure(IllegalArgumentException("Please confirm that you paid this order."))
+        }
+        if (cleanUtr.length < 8 || cleanUtr.length > 32) {
+            return Result.failure(IllegalArgumentException("Enter a valid 8–32 character UTR / transaction reference."))
+        }
+        val normalizedMime = mimeType?.lowercase().orEmpty()
+        val allowed = normalizedMime in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+        if (normalizedMime.isNotBlank() && !allowed) {
+            return Result.failure(IllegalArgumentException("Only JPG, PNG, or WebP payment screenshots are accepted."))
+        }
+        if (sizeBytes > 8L * 1024L * 1024L) {
+            return Result.failure(IllegalArgumentException("Screenshot file must be 8 MB or smaller."))
+        }
+        val duplicateAccepted = _goldOrders.value.any {
+            it.utr.equals(cleanUtr, ignoreCase = true) &&
+                it.status in setOf(GoldOrderStatus.PENDING, GoldOrderStatus.APPROVED, GoldOrderStatus.SUBMITTED)
+        }
+        if (duplicateAccepted) {
+            return Result.failure(IllegalStateException("This UTR / transaction reference is already attached to another order."))
+        }
+        return Result.success(cleanUtr)
+    }
+
+    /**
+     * Submits payment proof -> transitions to PENDING (NEVER auto-approves or credits Gold!).
+     */
+    fun submitGoldPaymentProof(
+        orderId: String,
+        proofUri: String?,
+        utr: String,
+        paymentDateNote: String,
+        mimeType: String? = "image/png",
+        sizeBytes: Long = 1024L,
+        confirmedPaid: Boolean = true
+    ): Result<GoldOrder> {
+        val current = _goldOrders.value.find { it.id == orderId }
+            ?: return Result.failure(IllegalStateException("Order not found."))
+        if (proofUri.isNullOrBlank()) {
+            return Result.failure(IllegalArgumentException("Please upload a payment screenshot."))
+        }
+        if (System.currentTimeMillis() > current.expiresAtMs && current.status == GoldOrderStatus.AWAITING_PAYMENT) {
+            val expired = current.copy(status = GoldOrderStatus.EXPIRED)
+            updateGoldOrder(expired)
+            return Result.failure(IllegalStateException("This order expired before submission."))
+        }
+        val validatedUtr = validateProofAttachment(mimeType, sizeBytes, utr, confirmedPaid)
+            .getOrElse { err ->
+                updateGoldOrder(current.copy(status = GoldOrderStatus.SUBMIT_FAILED, reviewReason = err.message))
+                return Result.failure(err)
+            }
+        val pending = current.copy(
+            status = GoldOrderStatus.PENDING,
+            proofUri = proofUri,
+            utr = validatedUtr,
+            paymentDateNote = paymentDateNote.trim().take(64),
+            submittedAtMs = System.currentTimeMillis(),
+            reviewReason = null
+        )
+        updateGoldOrder(pending)
+        return Result.success(pending)
+    }
+
+    fun expireGoldOrderIfNeeded(orderId: String, nowMs: Long = System.currentTimeMillis()) {
+        val order = _goldOrders.value.find { it.id == orderId } ?: return
+        if (order.status == GoldOrderStatus.AWAITING_PAYMENT && nowMs >= order.expiresAtMs) {
+            updateGoldOrder(order.copy(status = GoldOrderStatus.EXPIRED))
+        }
+    }
+
+    private fun updateGoldOrder(updated: GoldOrder) {
+        _goldOrders.value = _goldOrders.value.map { if (it.id == updated.id) updated else it }
+        if (_activeGoldOrder.value?.id == updated.id) {
+            _activeGoldOrder.value = updated
+        }
     }
 
     fun rechargeCoins(amount: Int) {

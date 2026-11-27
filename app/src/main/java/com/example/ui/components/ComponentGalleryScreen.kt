@@ -169,7 +169,7 @@ fun ComponentGalleryScreen(
                         SeatCircle(seat = VoiceRoomSeat(id = "0", seatIndex = 0), onClick = {})
                         SeatCircle(seat = VoiceRoomSeat(id = "1", seatIndex = 1, locked = true), onClick = {})
                     }
-                    SystemNotice(text = "Welcome to WePlay Voice Room.")
+                    SystemNotice(text = "Welcome to 雪 YUKI Voice Room.")
                     LevelBadge(level = 2, starLevel = 3, vipTier = "V1", familyName = "FAMILY")
                 }
             }

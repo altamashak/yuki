@@ -53,9 +53,9 @@ fun WalletScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SpecBgAlt)
+            .background(Color.White)
     ) {
-        YukiPushedTopBar(title = "Wallet & Coins", onBack = onBack)
+        YukiPushedTopBar(title = "Wallet & Gold", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -76,20 +76,20 @@ fun WalletScreen(
                         Column {
                             Text(
                                 text = "Available Balance",
-                                fontFamily = PoppinsFontFamily,
+                                fontFamily = FigtreeFontFamily,
                                 fontSize = 13.sp,
-                                color = SpecNavy.copy(alpha = 0.75f)
+                                color = SpecTextMutedContrast
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                AppIcon(YukiIconName.FEED_COIN, contentDescription = null, size = 28.dp)
+                                AppIcon(YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 28.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = coinBalance.toString(),
-                                    fontFamily = NunitoFontFamily,
+                                    fontFamily = FigtreeFontFamily,
                                     fontSize = 30.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = SpecNavy,
+                                    color = SpecTextPrimaryDark,
                                     modifier = Modifier.testTag("wallet_coin_balance")
                                 )
                             }
@@ -101,10 +101,10 @@ fun WalletScreen(
             item {
                 Text(
                     text = "Quick Recharge",
-                    fontFamily = NunitoFontFamily,
+                    fontFamily = FigtreeFontFamily,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = SpecNavy
+                    color = SpecTextPrimaryDark
                 )
             }
 
@@ -119,7 +119,7 @@ fun WalletScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = Color.White,
-                                    border = BorderStroke(1.dp, SpecCardBorder),
+                                    border = BorderStroke(1.dp, SpecTaskCardBorder),
                                     modifier = Modifier
                                         .weight(1f)
                                         .clickable { onRecharge(coins) }
@@ -131,14 +131,14 @@ fun WalletScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            AppIcon(YukiIconName.FEED_COIN, contentDescription = null, size = 20.dp)
+                                            AppIcon(YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 20.dp)
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = "$coins",
-                                                fontFamily = PoppinsFontFamily,
+                                                fontFamily = FigtreeFontFamily,
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = SpecNavy
+                                                color = SpecTextPrimaryDark
                                             )
                                         }
                                         Surface(
@@ -147,10 +147,10 @@ fun WalletScreen(
                                         ) {
                                             Text(
                                                 text = price,
-                                                fontFamily = PoppinsFontFamily,
+                                                fontFamily = FigtreeFontFamily,
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = SpecCyan,
+                                                color = SpecPrimaryCyan,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                             )
                                         }
@@ -165,18 +165,18 @@ fun WalletScreen(
             item {
                 Text(
                     text = "Recent Ledger",
-                    fontFamily = NunitoFontFamily,
+                    fontFamily = FigtreeFontFamily,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = SpecNavy
+                    color = SpecTextPrimaryDark
                 )
             }
 
             items(transactions, key = { it.id }) { tx ->
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = Color.White,
-                    border = BorderStroke(1.dp, SpecCardBorder),
+                    border = BorderStroke(1.dp, SpecTaskCardBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -184,15 +184,15 @@ fun WalletScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(tx.title, fontFamily = PoppinsFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = SpecNavy)
-                            Text("${tx.subtitle} · ${tx.timestampText}", fontFamily = PoppinsFontFamily, fontSize = 12.sp, color = SpecSlate)
+                            Text(tx.title, fontFamily = FigtreeFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = SpecTextPrimaryDark)
+                            Text("${tx.subtitle} · ${tx.timestampText}", fontFamily = FigtreeFontFamily, fontSize = 12.sp, color = SpecTextMutedContrast)
                         }
                         Text(
                             text = if (tx.deltaCoins >= 0) "+${tx.deltaCoins}" else "${tx.deltaCoins}",
-                            fontFamily = PoppinsFontFamily,
+                            fontFamily = FigtreeFontFamily,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (tx.deltaCoins >= 0) SpecOnline else SpecRed
+                            color = if (tx.deltaCoins >= 0) SpecOnlineFg else SpecBadgeRed
                         )
                     }
                 }
@@ -201,116 +201,312 @@ fun WalletScreen(
     }
 }
 
-// INFERRED: RankingScreen (triggered by Ranking HexShortcut in S1)
+// §7.4 RankingScreen (triggered by Ranking R08 Entry)
 @Composable
 fun RankingScreen(
     entries: List<RankingEntry>,
     onUserClick: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentUserId: String? = null
 ) {
     BackHandler(onBack = onBack)
     var showWeekly by remember { mutableStateOf(true) }
     val filtered = remember(entries, showWeekly) {
         entries.filter { it.isWeekly == showWeekly }.sortedBy { it.rank }
     }
+    val topThree = remember(filtered) { filtered.take(3) }
+    val remaining = remember(filtered) { if (filtered.size > 3) filtered.drop(3) else emptyList() }
+    val myRankEntry = remember(filtered, currentUserId) {
+        currentUserId?.let { uid -> filtered.find { it.userId == uid } }
+    }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SpecBgAlt)
+            .background(Color.White)
     ) {
-        YukiPushedTopBar(title = "Top Ranking", onBack = onBack)
+        Column(modifier = Modifier.fillMaxSize()) {
+            YukiPushedTopBar(title = "Ranking", onBack = onBack)
 
-        HeaderTabs(
-            tabs = listOf(true to "Weekly", false to "Global"),
-            selected = showWeekly,
-            onSelect = { showWeekly = it },
-            modifier = Modifier
-                .background(Color.White)
-                .padding(bottom = 8.dp)
-        )
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            items(filtered, key = { "${it.isWeekly}_${it.rank}_${it.userId}" }) { item ->
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, if (item.rank == 1) Color(0xFFFFD873) else SpecCardBorder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onUserClick(item.userId) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            // Segmented Tabs (#F6F7FA track, violet accent)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF6F7FA))
+                    .padding(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(true to "Weekly", false to "Global").forEach { (weekly, label) ->
+                    val selected = showWeekly == weekly
+                    Surface(
+                        shape = CircleShape,
+                        color = if (selected) Color.White else Color.Transparent,
+                        shadowElevation = if (selected) 2.dp else 0.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { showWeekly = weekly }
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when (item.rank) {
-                                        1 -> Color(0xFFFFC107)
-                                        2 -> Color(0xFFB0BEC5)
-                                        3 -> Color(0xFFCD7F32)
-                                        else -> SpecFieldFill
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = item.rank.toString(),
-                                fontFamily = PoppinsFontFamily,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (item.rank <= 3) Color.White else SpecNavy
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        YukiAvatar(imageUrl = item.avatarUrl, name = item.name, size = 44.dp)
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.name,
-                                fontFamily = PoppinsFontFamily,
+                                text = label,
+                                fontFamily = FigtreeFontFamily,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SpecNavy,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) SpecTextPrimaryDark else Color(0xFF8A8C99)
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                HexLevelBadge(level = item.level, size = 16.dp)
-                                MedalRow(medals = item.medals, size = 16.dp)
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                AppIcon(YukiIconName.FEED_COIN, contentDescription = null, size = 15.dp)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = formatCompactCount(item.score),
-                                    fontFamily = PoppinsFontFamily,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SpecNavy
+                            if (selected) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 18.dp, height = 3.dp)
+                                        .clip(CircleShape)
+                                        .background(YukiR08RankingPurple)
                                 )
                             }
                         }
                     }
                 }
             }
+
+            if (filtered.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyState(message = "No rankings available yet")
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = if (myRankEntry != null) 88.dp else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Top-3 Compact Avatars (2, 1, 3) without giant pedestals
+                    if (topThree.isNotEmpty()) {
+                        item(key = "ranking_top3") {
+                            val rank1 = topThree.getOrNull(0)
+                            val rank2 = topThree.getOrNull(1)
+                            val rank3 = topThree.getOrNull(2)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                if (rank2 != null) {
+                                    RankingTopCircle(
+                                        entry = rank2,
+                                        avatarSize = 56.dp,
+                                        ringColor = Color(0xFFB0BEC5),
+                                        showCrown = false,
+                                        onClick = { onUserClick(rank2.userId) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (rank1 != null) {
+                                    RankingTopCircle(
+                                        entry = rank1,
+                                        avatarSize = 72.dp,
+                                        ringColor = Color(0xFFFDC22B),
+                                        showCrown = true,
+                                        onClick = { onUserClick(rank1.userId) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (rank3 != null) {
+                                    RankingTopCircle(
+                                        entry = rank3,
+                                        avatarSize = 56.dp,
+                                        ringColor = Color(0xFFCD7F32),
+                                        showCrown = false,
+                                        onClick = { onUserClick(rank3.userId) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Rank 4+
+                    items(remaining, key = { "${it.isWeekly}_${it.rank}_${it.userId}" }) { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .clickable { onUserClick(item.userId) }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = item.rank.toString(),
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SpecTextMutedContrast,
+                                modifier = Modifier.width(28.dp)
+                            )
+                            YukiAvatar(imageUrl = item.avatarUrl, name = item.name, size = 46.dp)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SpecTextPrimaryDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Lv.${item.level}",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 12.sp,
+                                    color = SpecTextMutedContrast
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AppIcon(YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 16.dp)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = formatCompactCount(item.score),
+                                    style = androidx.compose.ui.text.TextStyle(
+                                        fontFamily = FigtreeFontFamily,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SpecTextPrimaryDark,
+                                        fontFeatureSettings = "tnum"
+                                    )
+                                )
+                            }
+                        }
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = SpecHairlineDivider,
+                            modifier = Modifier.padding(start = 86.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Pinned "My rank" bar at bottom (#F6F1FD)
+        if (myRankEntry != null) {
+            Surface(
+                color = SpecRankingMyCardBg,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "#${myRankEntry.rank}",
+                        fontFamily = FigtreeFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = YukiR08RankingPurple,
+                        modifier = Modifier.width(34.dp)
+                    )
+                    YukiAvatar(imageUrl = myRankEntry.avatarUrl, name = myRankEntry.name, size = 40.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "My rank · ${myRankEntry.name}",
+                        fontFamily = FigtreeFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SpecTextPrimaryDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    AppIcon(YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 15.dp)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = formatCompactCount(myRankEntry.score),
+                        style = androidx.compose.ui.text.TextStyle(
+                            fontFamily = FigtreeFontFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SpecTextPrimaryDark,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+            }
         }
     }
 }
 
-// INFERRED: TasksScreen (triggered by Tasks HexShortcut in S1)
+@Composable
+private fun RankingTopCircle(
+    entry: RankingEntry,
+    avatarSize: androidx.compose.ui.unit.Dp,
+    ringColor: Color,
+    showCrown: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (showCrown) {
+            AppIcon(YukiIconName.FEED_CROWN, contentDescription = "First place", size = 20.dp)
+            Spacer(modifier = Modifier.height(2.dp))
+        }
+        Box(
+            modifier = Modifier
+                .size(avatarSize + 4.dp)
+                .clip(CircleShape)
+                .border(2.dp, ringColor, CircleShape)
+                .padding(2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            YukiAvatar(imageUrl = entry.avatarUrl, name = entry.name, size = avatarSize)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = entry.name,
+            fontFamily = FigtreeFontFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = SpecTextPrimaryDark,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 13.dp)
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = formatCompactCount(entry.score),
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFamily = FigtreeFontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SpecTextMutedContrast,
+                    fontFeatureSettings = "tnum"
+                )
+            )
+        }
+    }
+}
+
+// §7.5 TasksScreen (triggered by Tasks R08 Entry)
 @Composable
 fun TasksScreen(
     tasks: List<DailyTaskItem>,
@@ -320,13 +516,16 @@ fun TasksScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+    val completedCount = remember(tasks) { tasks.count { it.claimed || it.progress >= it.target } }
+    val summaryFraction = if (tasks.isNotEmpty()) completedCount.toFloat() / tasks.size.toFloat() else 0f
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SpecBgAlt)
+            .background(Color.White)
     ) {
         YukiPushedTopBar(
-            title = "Daily Tasks",
+            title = "Tasks",
             onBack = onBack,
             trailingContent = {
                 CoinPill(balance = coinBalance.toString(), onClick = {})
@@ -338,60 +537,165 @@ fun TasksScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(tasks, key = { it.id }) { task ->
-                val canClaim = !task.claimed && task.progress >= task.target
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, SpecCardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            // Optional summary tint card (#EEF5FF)
+            if (tasks.isNotEmpty()) {
+                item(key = "tasks_summary") {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = SpecTaskProgressBg,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        AppIcon(YukiIconName.FEED_TASKS_HEX, contentDescription = null, size = 38.dp)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(task.title, fontFamily = PoppinsFontFamily, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SpecNavy)
-                            Text(task.subtitle, fontFamily = PoppinsFontFamily, fontSize = 12.sp, color = SpecSlate)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Reward: +${task.rewardCoins} Coins · ${task.progress}/${task.target}",
-                                fontFamily = PoppinsFontFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = SpecCyan
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = CircleShape,
-                            color = when {
-                                task.claimed -> SpecFieldFill
-                                canClaim -> SpecCyan
-                                else -> SpecCyanSoft
-                            },
-                            modifier = Modifier
-                                .clickable(enabled = !task.claimed) { onClaimTask(task.id) }
-                                .testTag("task_claim_${task.id}")
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = when {
-                                    task.claimed -> "Claimed"
-                                    canClaim -> "Claim"
-                                    else -> "Complete"
-                                },
-                                fontFamily = PoppinsFontFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Daily Progress",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SpecTextPrimaryDark
+                                )
+                                Text(
+                                    text = "$completedCount / ${tasks.size} done",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = YukiR08TasksBlue
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(summaryFraction.coerceIn(0f, 1f))
+                                        .clip(CircleShape)
+                                        .background(YukiR08TasksBlue)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (tasks.isEmpty()) {
+                item {
+                    EmptyState(message = "No active tasks right now")
+                }
+            } else {
+                items(tasks, key = { it.id }) { task ->
+                    val canClaim = !task.claimed && task.progress >= task.target
+                    val progressFraction = if (task.target > 0) {
+                        (task.progress.toFloat() / task.target.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, SpecTaskCardBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(SpecTaskProgressBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AppIcon(YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 22.dp)
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = task.title,
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SpecTextPrimaryDark
+                                )
+                                Text(
+                                    text = task.subtitle,
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 12.sp,
+                                    color = SpecTextMutedContrast
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AppIcon(YukiIconName.GOLD_COIN_SINGLE, contentDescription = null, size = 14.dp)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "+${task.rewardCoins} Gold · ${task.progress}/${task.target}",
+                                        fontFamily = FigtreeFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = SpecGoldPriceText
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(5.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF0F2F6))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(progressFraction)
+                                            .clip(CircleShape)
+                                            .background(if (canClaim || task.claimed) SpecPrimaryCyan else YukiR08TasksBlue)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Surface(
+                                shape = CircleShape,
                                 color = when {
-                                    task.claimed -> SpecSlate
-                                    canClaim -> Color.White
-                                    else -> SpecCyan
+                                    task.claimed -> Color(0xFFF6F7FA)
+                                    canClaim -> SpecPrimaryCyan
+                                    else -> Color.White
                                 },
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
+                                border = if (!task.claimed && !canClaim) BorderStroke(1.dp, YukiR08TasksBlue) else null,
+                                modifier = Modifier
+                                    .width(76.dp)
+                                    .height(32.dp)
+                                    .clickable(enabled = !task.claimed) { onClaimTask(task.id) }
+                                    .testTag("task_claim_${task.id}")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = when {
+                                            task.claimed -> "Claimed"
+                                            canClaim -> "Claim"
+                                            else -> "Go"
+                                        },
+                                        fontFamily = FigtreeFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            task.claimed -> Color(0xFF9E9FA8)
+                                            canClaim -> Color.White
+                                            else -> YukiR08TasksBlue
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -400,7 +704,7 @@ fun TasksScreen(
     }
 }
 
-// INFERRED: FriendsScreen (triggered by Friends HexShortcut in S1)
+// §7.6 FriendsScreen (triggered by Friends R08 Entry)
 @Composable
 fun FriendsScreen(
     contacts: List<Contact>,
@@ -408,66 +712,227 @@ fun FriendsScreen(
     onMessageContact: (Contact) -> Unit,
     onAddFriend: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRemoveContact: (String) -> Unit = {},
+    onBlockContact: (Contact) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableIntStateOf(0) } // 0=Friends, 1=Requests, 2=Following
+    var overflowTarget by remember { mutableStateOf<Contact?>(null) }
+    var confirmRemoveTarget by remember { mutableStateOf<Contact?>(null) }
+
+    val filteredContacts = remember(contacts, searchQuery, selectedTab) {
+        val tabFiltered = when (selectedTab) {
+            1 -> contacts.filter { it.relationship == com.example.model.RelationshipStatus.REQUEST_RECEIVED }
+            2 -> contacts.filter { it.relationship != com.example.model.RelationshipStatus.NONE }
+            else -> contacts
+        }
+        val q = searchQuery.trim()
+        if (q.isEmpty()) tabFiltered
+        else tabFiltered.filter {
+            it.name.contains(q, ignoreCase = true) ||
+                it.username.contains(q, ignoreCase = true) ||
+                it.yukiId.contains(q, ignoreCase = true)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SpecBg)
+            .background(Color.White)
     ) {
         YukiPushedTopBar(
             title = "Friends",
             onBack = onBack,
             trailingContent = {
-                IconButton(onClick = onAddFriend, modifier = Modifier.size(44.dp)) {
-                    AppIcon(YukiIconName.PERSON_ADD, contentDescription = "Add friend", tint = SpecNavy, size = 20.dp)
+                IconButton(onClick = onAddFriend, modifier = Modifier.size(48.dp)) {
+                    AppIcon(YukiIconName.PERSON_ADD, contentDescription = "Add friend", tint = SpecTextPrimaryDark, size = 20.dp)
                 }
             }
         )
 
-        if (contacts.isEmpty()) {
+        YukiSearchField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = "Search friends",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            listOf("Friends", "Requests", "Following").forEachIndexed { idx, label ->
+                val selected = selectedTab == idx
+                Column(
+                    modifier = Modifier
+                        .clickable { selectedTab = idx }
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = FigtreeFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) SpecTextPrimaryDark else SpecTextMutedContrast
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(width = 24.dp, height = 2.5.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) YukiR08FriendsTeal else Color.Transparent)
+                    )
+                }
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = SpecHairlineDivider)
+
+        if (filteredContacts.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState(message = "No friends yet", actionLabel = "Add Friend", onAction = onAddFriend)
+                EmptyState(
+                    message = if (selectedTab == 1) "No pending friend requests" else "No friends yet",
+                    actionLabel = "Add Friend",
+                    onAction = onAddFriend
+                )
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 8.dp)
+                contentPadding = PaddingValues(vertical = 6.dp)
             ) {
-                items(contacts, key = { it.id }) { contact ->
+                items(filteredContacts, key = { it.id }) { contact ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 64.dp)
                             .clickable { onOpenProfile(contact.id) }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        YukiAvatar(imageUrl = contact.avatarUrl, name = contact.name, size = 48.dp, isOnline = contact.isOnline)
+                        YukiAvatar(
+                            imageUrl = contact.avatarUrl,
+                            name = contact.name,
+                            size = 46.dp,
+                            isOnline = contact.isOnline
+                        )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(contact.name, fontFamily = PoppinsFontFamily, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = SpecNavy, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(contact.bio.ifBlank { contact.maskedYukiId }, fontFamily = PoppinsFontFamily, fontSize = 12.sp, color = SpecSlate, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = contact.name,
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SpecTextPrimaryDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = contact.bio.ifBlank { contact.maskedYukiId },
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 12.sp,
+                                color = SpecTextMutedContrast,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         Surface(
                             shape = CircleShape,
-                            color = SpecCyanSoft,
-                            modifier = Modifier.clickable { onMessageContact(contact) }
+                            color = YukiR08FriendsTeal.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .heightIn(min = 30.dp)
+                                .clickable { onMessageContact(contact) }
                         ) {
-                            Text(
-                                text = "Chat",
-                                fontFamily = PoppinsFontFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SpecCyan,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
+                            Box(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Message",
+                                    fontFamily = FigtreeFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = YukiR08FriendsTeal
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { overflowTarget = contact },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            AppIcon(YukiIconName.KEBAB_VERT, contentDescription = "Friend options", tint = SpecTextMutedContrast, size = 18.dp)
                         }
                     }
-                    HorizontalDivider(color = SpecCardBorder, modifier = Modifier.padding(start = 76.dp, end = 16.dp))
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = SpecHairlineDivider,
+                        modifier = Modifier.padding(start = 74.dp, end = 16.dp)
+                    )
                 }
             }
         }
+    }
+
+    overflowTarget?.let { target ->
+        SpecBottomSheet(onDismiss = { overflowTarget = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 12.dp)
+            ) {
+                YukiSettingsRow(
+                    icon = YukiIconName.USER_OUTLINE,
+                    label = "View Profile",
+                    showChevron = false,
+                    onClick = {
+                        overflowTarget = null
+                        onOpenProfile(target.id)
+                    }
+                )
+                YukiSettingsRow(
+                    icon = YukiIconName.PERSON_REMOVE,
+                    label = "Remove Friend",
+                    labelColor = SpecBadgeRed,
+                    showChevron = false,
+                    onClick = {
+                        overflowTarget = null
+                        confirmRemoveTarget = target
+                    }
+                )
+                YukiSettingsRow(
+                    icon = YukiIconName.BLOCK_CIRCLE,
+                    label = "Block User",
+                    labelColor = SpecBadgeRed,
+                    showChevron = false,
+                    onClick = {
+                        overflowTarget = null
+                        onBlockContact(target)
+                    }
+                )
+            }
+        }
+    }
+
+    confirmRemoveTarget?.let { target ->
+        YukiDialog(
+            onDismissRequest = { confirmRemoveTarget = null },
+            title = "Remove ${target.name}?",
+            message = "They will be removed from your friends list.",
+            confirmText = "Remove",
+            cancelText = "Cancel",
+            isDestructive = true,
+            onConfirm = {
+                onRemoveContact(target.id)
+                confirmRemoveTarget = null
+            }
+        )
     }
 }
 

@@ -1,5 +1,6 @@
 package com.example.ui.screens.voiceroom
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -7,10 +8,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.RoomBackground
@@ -22,29 +31,35 @@ import com.example.ui.theme.*
 
 fun roomBackgroundBrush(background: RoomBackground): Brush {
     return when (background) {
-        RoomBackground.BRIEF -> Brush.verticalGradient(
-            listOf(YukiRoomDarkBase, YukiRoomDarkSurface)
-        )
-        RoomBackground.MIDNIGHT -> Brush.verticalGradient(
-            listOf(YukiRoomDarkBase, Color(0xFF211746))
-        )
-        RoomBackground.SAKURA -> Brush.verticalGradient(
-            listOf(YukiRoomDarkBase, YukiBadgeRed.copy(alpha = 0.28f))
-        )
-        RoomBackground.MIST -> Brush.verticalGradient(
-            listOf(YukiRoomDarkBase, YukiWarningAmber.copy(alpha = 0.26f))
-        )
+        RoomBackground.BRIEF -> Brush.verticalGradient(listOf(SpecRoomCharcoal, SpecRoomCharcoal))
+        RoomBackground.MIDNIGHT -> Brush.verticalGradient(listOf(SpecNeonBg, Color(0xFF0A0832)))
+        RoomBackground.SAKURA -> YukiBlueNightGradient
+        RoomBackground.MIST -> Brush.verticalGradient(listOf(SpecRoomCharcoal, Color(0xFF332D34)))
     }
 }
 
 fun roomBackgroundPreviewColor(background: RoomBackground): Color {
     return when (background) {
-        RoomBackground.BRIEF -> YukiRoomDarkBase
-        RoomBackground.MIDNIGHT -> YukiViolet
-        RoomBackground.SAKURA -> YukiBadgeRed
+        RoomBackground.BRIEF -> SpecRoomCharcoal
+        RoomBackground.MIDNIGHT -> Color(0xFF3B2475)
+        RoomBackground.SAKURA -> SpecBlueNightEnd
         RoomBackground.MIST -> YukiWarningAmber
     }
 }
+
+private val NEON_STAR_SPECKS = listOf(
+    Triple(0.08f, 0.14f, 0.35f), Triple(0.22f, 0.09f, 0.45f), Triple(0.41f, 0.16f, 0.25f),
+    Triple(0.67f, 0.11f, 0.40f), Triple(0.84f, 0.19f, 0.30f), Triple(0.93f, 0.12f, 0.45f),
+    Triple(0.14f, 0.32f, 0.28f), Triple(0.76f, 0.34f, 0.38f), Triple(0.89f, 0.42f, 0.24f),
+    Triple(0.31f, 0.48f, 0.32f), Triple(0.54f, 0.44f, 0.22f), Triple(0.11f, 0.61f, 0.42f),
+    Triple(0.62f, 0.67f, 0.30f), Triple(0.81f, 0.74f, 0.26f), Triple(0.27f, 0.79f, 0.35f)
+)
+
+private val BLUE_NIGHT_DOTS = listOf(
+    Triple(0.12f, 0.18f, 1.8f), Triple(0.29f, 0.11f, 1.4f), Triple(0.71f, 0.15f, 2.0f),
+    Triple(0.88f, 0.26f, 1.5f), Triple(0.17f, 0.46f, 1.6f), Triple(0.83f, 0.54f, 2.2f),
+    Triple(0.44f, 0.68f, 1.4f), Triple(0.91f, 0.78f, 1.8f)
+)
 
 @Composable
 fun RoomBackgroundCanvas(
@@ -52,22 +67,126 @@ fun RoomBackgroundCanvas(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val textMeasurer = rememberTextMeasurer()
+
     Box(
-        modifier = modifier
-            .background(YukiRoomDarkBase)
-            .background(roomBackgroundBrush(background))
-            .then(
-                if (background == RoomBackground.MIDNIGHT) {
-                    Modifier.background(
-                        Brush.radialGradient(
-                            colors = listOf(YukiViolet.copy(alpha = 0.24f), Color.Transparent),
-                            radius = 900f
+        modifier = modifier.background(roomBackgroundBrush(background))
+    ) {
+        when (background) {
+            RoomBackground.BRIEF -> Unit // Flat #2A2B30 Charcoal: zero gradients, grids, or background art
+
+            RoomBackground.MIDNIGHT -> {
+                // Neon Night (#040420) + 34dp faint white grid + deterministic specks + dimmed YUKI neon sign & balloons
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val step = 34.dp.toPx()
+                    val gridColor = Color.White.copy(alpha = 0.045f)
+                    var x = 0f
+                    while (x <= w) {
+                        drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+                        x += step
+                    }
+                    var y = 0f
+                    while (y <= h) {
+                        drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+                        y += step
+                    }
+
+                    // Fixed-seed 1–2dp white specks
+                    NEON_STAR_SPECKS.forEachIndexed { idx, (fx, fy, alpha) ->
+                        drawCircle(
+                            color = Color.White.copy(alpha = alpha),
+                            radius = if (idx % 2 == 0) 1.5.dp.toPx() else 1.dp.toPx(),
+                            center = Offset(w * fx, h * fy)
+                        )
+                    }
+
+                    // Subtle dimmed neon YUKI wall sign at x 18..196dp, y 170..253dp
+                    val signX = 18.dp.toPx()
+                    val signY = 170.dp.toPx()
+                    val signW = 174.dp.toPx()
+                    val signH = 76.dp.toPx()
+                    drawRoundRect(
+                        color = Color(0xFF934DF8).copy(alpha = 0.10f),
+                        topLeft = Offset(signX, signY),
+                        size = Size(signW, signH),
+                        cornerRadius = CornerRadius(14.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFF3DF5FF).copy(alpha = 0.22f),
+                        topLeft = Offset(signX, signY),
+                        size = Size(signW, signH),
+                        cornerRadius = CornerRadius(14.dp.toPx()),
+                        style = Stroke(width = 1.4.dp.toPx())
+                    )
+                    val measured = textMeasurer.measure(
+                        text = "雪 YUKI",
+                        style = TextStyle(
+                            fontFamily = NunitoFontFamily,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold
                         )
                     )
-                } else Modifier
-            ),
-        content = content
-    )
+                    drawText(
+                        textLayoutResult = measured,
+                        color = Color(0xFF83F2FF).copy(alpha = 0.26f),
+                        topLeft = Offset(
+                            signX + (signW - measured.size.width) / 2f,
+                            signY + (signH - measured.size.height) / 2f
+                        )
+                    )
+
+                    // Lower-right dimmed neon balloon/ring outline decor
+                    val balloonX = w * 0.84f
+                    val balloonY = (h * 0.68f).coerceAtMost(620.dp.toPx())
+                    drawCircle(
+                        color = Color(0xFFFF4EA8).copy(alpha = 0.16f),
+                        radius = 30.dp.toPx(),
+                        center = Offset(balloonX, balloonY),
+                        style = Stroke(width = 1.6.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color(0xFF39EDF3).copy(alpha = 0.14f),
+                        radius = 22.dp.toPx(),
+                        center = Offset(balloonX - 24.dp.toPx(), balloonY + 28.dp.toPx()),
+                        style = Stroke(
+                            width = 1.3.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+                        )
+                    )
+                }
+            }
+
+            RoomBackground.SAKURA -> {
+                // Blue Night (#002657 -> #00367C) + sparse cyan-blue dots & faint orbital circles
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    drawCircle(
+                        color = Color(0xFF1A64D6).copy(alpha = 0.14f),
+                        radius = w * 0.42f,
+                        center = Offset(w * 0.85f, h * 0.22f)
+                    )
+                    drawCircle(
+                        color = Color(0xFF0E4A9E).copy(alpha = 0.18f),
+                        radius = w * 0.36f,
+                        center = Offset(w * 0.12f, h * 0.72f)
+                    )
+                    BLUE_NIGHT_DOTS.forEach { (fx, fy, rDp) ->
+                        drawCircle(
+                            color = Color(0xFF42A5FF).copy(alpha = 0.35f),
+                            radius = rDp.dp.toPx(),
+                            center = Offset(w * fx, h * fy)
+                        )
+                    }
+                }
+            }
+
+            RoomBackground.MIST -> Unit
+        }
+        content()
+    }
 }
 
 /**
@@ -130,9 +249,6 @@ fun SetRoomPasswordScreen(
     }
 }
 
-/**
- * S-VR4b — Enter Room Password Dialog (4 boxes + shake on wrong code)
- */
 @Composable
 fun RoomPasswordDialog(
     roomTitle: String,
@@ -188,9 +304,6 @@ fun RoomPasswordDialog(
     }
 }
 
-/**
- * S-VR11 — Exit confirmation dialog ("Exit from the room?")
- */
 @Composable
 fun LeaveRoomConfirmDialog(
     roomTitle: String,
@@ -204,6 +317,108 @@ fun LeaveRoomConfirmDialog(
         cancelText = "Cancel",
         onConfirm = onConfirmLeave,
         content = null
+    )
+}
+
+/**
+ * §5.4 Owner explicit leave dialog: offers Leave, Cancel, and End room for everyone.
+ */
+@Composable
+fun OwnerLeaveRoomDialog(
+    hasAuthorisedAdmin: Boolean,
+    onLeave: () -> Unit,
+    onEndRoomForEveryone: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        title = {
+            Text(
+                text = "Leave Voice Room?",
+                fontFamily = FigtreeFontFamily,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = SpecTextPrimaryDark
+            )
+        },
+        text = {
+            Text(
+                text = if (hasAuthorisedAdmin) {
+                    "Your authorised Room Admin can keep hosting while you are away."
+                } else {
+                    "No authorised admin is in the room. Leaving starts a 60-second closing timer unless an admin or you return."
+                },
+                fontFamily = FigtreeFontFamily,
+                fontSize = 14.sp,
+                color = SpecTextMutedContrast
+            )
+        },
+        confirmButton = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onLeave,
+                    colors = ButtonDefaults.buttonColors(containerColor = SpecPrimaryCyan),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("owner_dialog_leave_button")
+                ) {
+                    Text(
+                        text = "Leave",
+                        fontFamily = FigtreeFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+                OutlinedButton(
+                    onClick = onEndRoomForEveryone,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("owner_dialog_end_all_button")
+                ) {
+                    Text(
+                        text = "End room for everyone",
+                        fontFamily = FigtreeFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SpecBadgeRed
+                    )
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("owner_dialog_cancel_button")
+                ) {
+                    Text(
+                        text = "Cancel",
+                        fontFamily = FigtreeFontFamily,
+                        color = SpecTextMutedContrast
+                    )
+                }
+            }
+        }
+    )
+}
+
+@Composable
+fun OwnerEndRoomConfirmDialog(
+    onConfirmEndForEveryone: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    YukiDialog(
+        onDismissRequest = onDismiss,
+        title = "End room for everyone?",
+        message = "This will immediately disconnect all listeners and speakers and close the session.",
+        confirmText = "End room",
+        cancelText = "Cancel",
+        isDestructive = true,
+        onConfirm = onConfirmEndForEveryone
     )
 }
 

@@ -268,7 +268,7 @@ fun CompleteProfileScreen(
                 leadingIcon = YukiIconName.USER_OUTLINE,
                 placeholder = "Enter display name",
                 isError = name.isBlank() && errorMessage != null,
-                modifier = Modifier.testTag("complete_profile_name_input")
+                inputModifier = Modifier.testTag("complete_profile_name_input")
             )
 
             Spacer(modifier = Modifier.height(16.dp))

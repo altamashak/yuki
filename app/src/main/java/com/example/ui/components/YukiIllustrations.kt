@@ -220,9 +220,10 @@ fun GenderAvatarIllustration(
 /** A4: Waving cyan robot mascot with white sparkle, controller outline & mic outline for S6–S7 banner */
 @Composable
 fun RobotBannerIllustration(
+    size: Dp = 48.dp,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
 
@@ -893,3 +894,323 @@ fun HexShortcutFrame(
         content()
     }
 }
+
+/** R08: Cohesive rounded-blob Ranking trophy illustration (68×64dp container) */
+@Composable
+fun RankingEntryBlobArt(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(width = 68.dp, height = 64.dp)) {
+        val w = size.width
+        val h = size.height
+        // Soft rounded purple blob
+        val blob = Path().apply {
+            moveTo(w * 0.20f, h * 0.24f)
+            cubicTo(w * 0.36f, h * 0.08f, w * 0.72f, h * 0.08f, w * 0.84f, h * 0.28f)
+            cubicTo(w * 0.94f, h * 0.46f, w * 0.86f, h * 0.82f, w * 0.64f, h * 0.88f)
+            cubicTo(w * 0.38f, h * 0.94f, w * 0.12f, h * 0.80f, w * 0.12f, h * 0.56f)
+            cubicTo(w * 0.12f, h * 0.38f, w * 0.14f, h * 0.30f, w * 0.20f, h * 0.24f)
+            close()
+        }
+        drawPath(
+            blob,
+            brush = Brush.linearGradient(listOf(Color(0xFFAA73FF), YukiR08RankingPurple))
+        )
+        // Sparkle accents
+        drawCircle(Color(0xFFFFEA94), radius = w * 0.036f, center = Offset(w * 0.22f, h * 0.24f))
+        drawCircle(Color.White.copy(alpha = 0.7f), radius = w * 0.024f, center = Offset(w * 0.80f, h * 0.24f))
+        // Gold trophy cup
+        val cup = Path().apply {
+            moveTo(w * 0.34f, h * 0.28f)
+            lineTo(w * 0.66f, h * 0.28f)
+            lineTo(w * 0.62f, h * 0.54f)
+            quadraticTo(w * 0.50f, h * 0.64f, w * 0.38f, h * 0.54f)
+            close()
+        }
+        drawPath(cup, brush = Brush.verticalGradient(listOf(Color(0xFFFFEA8A), Color(0xFFF5A623))))
+        // Trophy handles
+        drawArc(
+            color = Color(0xFFFFD966),
+            startAngle = 90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.26f, h * 0.31f),
+            size = Size(w * 0.14f, h * 0.18f),
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = Color(0xFFFFD966),
+            startAngle = -90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.60f, h * 0.31f),
+            size = Size(w * 0.14f, h * 0.18f),
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+        )
+        // Stem + pedestal
+        drawRect(Color(0xFFF5A623), topLeft = Offset(w * 0.46f, h * 0.58f), size = Size(w * 0.08f, h * 0.12f))
+        drawRoundRect(
+            color = Color(0xFFFFD966),
+            topLeft = Offset(w * 0.36f, h * 0.69f),
+            size = Size(w * 0.28f, h * 0.09f),
+            cornerRadius = CornerRadius(4.dp.toPx())
+        )
+    }
+}
+
+/** R08: Cohesive rounded-blob Tasks clipboard illustration (NO baked red dot — badge dot is separate live UI!) */
+@Composable
+fun TasksEntryBlobArt(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(width = 68.dp, height = 64.dp)) {
+        val w = size.width
+        val h = size.height
+        val blob = Path().apply {
+            moveTo(w * 0.18f, h * 0.24f)
+            cubicTo(w * 0.38f, h * 0.08f, w * 0.72f, h * 0.10f, w * 0.85f, h * 0.30f)
+            cubicTo(w * 0.94f, h * 0.48f, w * 0.88f, h * 0.84f, w * 0.62f, h * 0.88f)
+            cubicTo(w * 0.34f, h * 0.94f, w * 0.10f, h * 0.76f, w * 0.12f, h * 0.50f)
+            cubicTo(w * 0.13f, h * 0.34f, w * 0.14f, h * 0.28f, w * 0.18f, h * 0.24f)
+            close()
+        }
+        drawPath(
+            blob,
+            brush = Brush.linearGradient(listOf(Color(0xFF75ACFF), YukiR08TasksBlue))
+        )
+        // Clipboard body
+        drawRoundRect(
+            color = Color(0xFFF4F8FF),
+            topLeft = Offset(w * 0.31f, h * 0.24f),
+            size = Size(w * 0.38f, h * 0.54f),
+            cornerRadius = CornerRadius(6.dp.toPx())
+        )
+        // Blue clip header
+        drawRoundRect(
+            color = Color(0xFF285EC7),
+            topLeft = Offset(w * 0.41f, h * 0.19f),
+            size = Size(w * 0.18f, h * 0.09f),
+            cornerRadius = CornerRadius(4.dp.toPx())
+        )
+        // 3 dot + line checklist rows
+        val lineYs = listOf(0.41f, 0.53f, 0.65f)
+        lineYs.forEachIndexed { idx, yf ->
+            drawCircle(Color(0xFF6B93E6), radius = w * 0.025f, center = Offset(w * 0.39f, h * yf))
+            drawLine(
+                color = Color(0xFF9BB8F2),
+                start = Offset(w * 0.45f, h * yf),
+                end = Offset(w * if (idx == 2) 0.55f else 0.62f, h * yf),
+                strokeWidth = 2.2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+        // Bright red tick in lower-right of clipboard
+        val tick = Path().apply {
+            moveTo(w * 0.56f, h * 0.64f)
+            lineTo(w * 0.62f, h * 0.70f)
+            lineTo(w * 0.72f, h * 0.57f)
+        }
+        drawPath(
+            tick,
+            color = SpecHomeLiveDotRed,
+            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+/** R08: Cohesive rounded-blob Friends dual-smiling avatars illustration */
+@Composable
+fun FriendsEntryBlobArt(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(width = 68.dp, height = 64.dp)) {
+        val w = size.width
+        val h = size.height
+        val blob = Path().apply {
+            moveTo(w * 0.18f, h * 0.24f)
+            cubicTo(w * 0.40f, h * 0.08f, w * 0.76f, h * 0.10f, w * 0.86f, h * 0.30f)
+            cubicTo(w * 0.94f, h * 0.50f, w * 0.86f, h * 0.84f, w * 0.60f, h * 0.88f)
+            cubicTo(w * 0.32f, h * 0.92f, w * 0.10f, h * 0.76f, w * 0.12f, h * 0.52f)
+            close()
+        }
+        drawPath(
+            blob,
+            brush = Brush.linearGradient(listOf(Color(0xFF5CE7E8), YukiR08FriendsTeal))
+        )
+        // Rear avatar (warm coral)
+        drawCircle(Color(0xFFFFD8C4), radius = w * 0.11f, center = Offset(w * 0.60f, h * 0.42f))
+        drawRoundRect(
+            color = Color(0xFFFF8F75),
+            topLeft = Offset(w * 0.46f, h * 0.54f),
+            size = Size(w * 0.26f, h * 0.18f),
+            cornerRadius = CornerRadius(10.dp.toPx())
+        )
+        // Front smiling avatar (bright white/cream)
+        drawCircle(Color(0xFFFFE5D0), radius = w * 0.13f, center = Offset(w * 0.41f, h * 0.45f))
+        drawCircle(SpecNavy, radius = w * 0.018f, center = Offset(w * 0.37f, h * 0.44f))
+        drawCircle(SpecNavy, radius = w * 0.018f, center = Offset(w * 0.45f, h * 0.44f))
+        val smile = Path().apply {
+            moveTo(w * 0.37f, h * 0.49f)
+            quadraticTo(w * 0.41f, h * 0.53f, w * 0.45f, h * 0.49f)
+        }
+        drawPath(smile, SpecNavy, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round))
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(w * 0.24f, h * 0.58f),
+            size = Size(w * 0.34f, h * 0.21f),
+            cornerRadius = CornerRadius(12.dp.toPx())
+        )
+    }
+}
+
+/** R11: Gold Shop growing coin stack art per tier (1..6), optional chest on Tier 6, NO "$" */
+@Composable
+fun GoldTierCoinArt(
+    tier: Int,
+    hasChest: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(width = 58.dp, height = 46.dp)) {
+        val w = size.width
+        val h = size.height
+
+        fun drawSingleCoin(cx: Float, cy: Float, r: Float) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFF199), Color(0xFFF6A71B)),
+                    center = Offset(cx - r * 0.2f, cy - r * 0.2f),
+                    radius = r * 1.1f
+                ),
+                radius = r,
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                color = Color(0xFFD9840B),
+                radius = r * 0.76f,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.3.dp.toPx())
+            )
+            val star = Path().apply {
+                val sr = r * 0.40f
+                val ir = sr * 0.36f
+                moveTo(cx, cy - sr)
+                lineTo(cx + ir, cy - ir)
+                lineTo(cx + sr, cy)
+                lineTo(cx + ir, cy + ir)
+                lineTo(cx, cy + sr)
+                lineTo(cx - ir, cy + ir)
+                lineTo(cx - sr, cy)
+                lineTo(cx - ir, cy - ir)
+                close()
+            }
+            drawPath(star, color = Color(0xFFFFF8D6))
+        }
+
+        val clamped = tier.coerceIn(1, 6)
+        when (clamped) {
+            1 -> drawSingleCoin(w * 0.50f, h * 0.52f, h * 0.34f)
+            2 -> {
+                drawSingleCoin(w * 0.39f, h * 0.56f, h * 0.28f)
+                drawSingleCoin(w * 0.61f, h * 0.45f, h * 0.30f)
+            }
+            3 -> {
+                drawSingleCoin(w * 0.32f, h * 0.60f, h * 0.24f)
+                drawSingleCoin(w * 0.68f, h * 0.60f, h * 0.24f)
+                drawSingleCoin(w * 0.50f, h * 0.42f, h * 0.28f)
+            }
+            4 -> {
+                drawSingleCoin(w * 0.30f, h * 0.64f, h * 0.22f)
+                drawSingleCoin(w * 0.70f, h * 0.64f, h * 0.22f)
+                drawSingleCoin(w * 0.42f, h * 0.42f, h * 0.24f)
+                drawSingleCoin(w * 0.58f, h * 0.46f, h * 0.24f)
+            }
+            5 -> {
+                drawSingleCoin(w * 0.24f, h * 0.66f, h * 0.20f)
+                drawSingleCoin(w * 0.76f, h * 0.66f, h * 0.20f)
+                drawSingleCoin(w * 0.42f, h * 0.64f, h * 0.22f)
+                drawSingleCoin(w * 0.58f, h * 0.64f, h * 0.22f)
+                drawSingleCoin(w * 0.50f, h * 0.38f, h * 0.25f)
+            }
+            else -> {
+                // Tier 6 full coin pile + optional treasure chest
+                if (hasChest) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF9C4D17), Color(0xFF6B310B))),
+                        topLeft = Offset(w * 0.32f, h * 0.22f),
+                        size = Size(w * 0.46f, h * 0.46f),
+                        cornerRadius = CornerRadius(6.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFFFD44D),
+                        topLeft = Offset(w * 0.32f, h * 0.40f),
+                        size = Size(w * 0.46f, h * 0.08f),
+                        cornerRadius = CornerRadius(2.dp.toPx())
+                    )
+                }
+                drawSingleCoin(w * 0.24f, h * 0.68f, h * 0.19f)
+                drawSingleCoin(w * 0.44f, h * 0.72f, h * 0.20f)
+                drawSingleCoin(w * 0.66f, h * 0.70f, h * 0.20f)
+                drawSingleCoin(w * 0.80f, h * 0.60f, h * 0.17f)
+            }
+        }
+    }
+}
+
+/** R05–R07: Static 34×22dp heartbeat polyline connector between paired seats */
+@Composable
+fun HeartbeatWaveformConnector(
+    modifier: Modifier = Modifier,
+    color: Color = Color.White.copy(alpha = 0.60f)
+) {
+    Canvas(modifier = modifier.size(width = 34.dp, height = 22.dp)) {
+        val w = size.width
+        val h = size.height
+        val midY = h * 0.52f
+        val path = Path().apply {
+            moveTo(0f, midY)
+            lineTo(w * 0.24f, midY)
+            lineTo(w * 0.34f, h * 0.22f)
+            lineTo(w * 0.46f, h * 0.80f)
+            lineTo(w * 0.58f, h * 0.16f)
+            lineTo(w * 0.70f, h * 0.72f)
+            lineTo(w * 0.78f, midY)
+            lineTo(w, midY)
+        }
+        drawPath(
+            path = path,
+            color = color,
+            style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+/** R01–R07: 18dp Cyan diamond level badge for Room Header & Info Sheet */
+@Composable
+fun CyanLevelDiamond(
+    level: Int,
+    size: Dp = 18.dp,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = this.size.width / 2f
+            val cy = this.size.height / 2f
+            val r = this.size.minDimension * 0.46f
+            val diamond = Path().apply {
+                moveTo(cx, cy - r)
+                lineTo(cx + r, cy)
+                lineTo(cx, cy + r)
+                lineTo(cx - r, cy)
+                close()
+            }
+            drawPath(
+                diamond,
+                brush = Brush.verticalGradient(listOf(Color(0xFF4CF0FF), SpecPrimaryCyan))
+            )
+            drawPath(diamond, color = Color.White.copy(alpha = 0.75f), style = Stroke(1.dp.toPx()))
+        }
+        Text(
+            text = level.toString(),
+            color = Color.White,
+            fontSize = 8.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FigtreeFontFamily,
+            lineHeight = 9.sp
+        )
+    }
+}
+

@@ -1,6 +1,8 @@
 package com.example.ui.screens.voiceroom
 
+import android.animation.ValueAnimator
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,9 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -32,201 +36,219 @@ import coil.compose.AsyncImage
 import com.example.model.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
+import kotlin.math.min
 
+/**
+ * Shared 9- or 10-seat Voice Room stage (§4.4–§4.5).
+ * - Intimacy Seat OFF: 1 top centre host seat (0.500) + 8 standard 2×4 seats (9 total).
+ * - Intimacy Seat ON: 2 top seats (0.356, 0.641) with HeartbeatWaveformConnector + 8 standard seats (10 total).
+ * - Exact column fractions on 393dp: C1=0.120, C2=0.360, C3=0.639, C4=0.880 (wider center gap).
+ * - Empty seats show ONLY 1.3dp #DDBE8A gold ring, 7% black fill, and grey "+" — NO numbers or role badges.
+ */
 @Composable
-fun HostAreaCard(
+fun VoiceRoomSeatStage(
     room: VoiceRoom,
-    speakingLevel: Float,
-    onHostClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isSpeaking = speakingLevel > 0.02f
-
-    val infinite = rememberInfiniteTransition(label = "host_pulse")
-    val pulseScale by infinite.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "host_scale"
-    )
-    val pulseAlpha by infinite.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "host_alpha"
-    )
-
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onHostClick)
-            .padding(horizontal = 16.dp, vertical = 2.dp)
-            .testTag("voice_room_host_card"),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (isSpeaking) {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .scale(pulseScale)
-                        .alpha(pulseAlpha)
-                        .border(2.dp, SpecGoldSeat, CircleShape)
-                )
-            }
-            LaurelWingAvatarFrame(
-                avatarUrl = room.ownerAvatar,
-                name = room.ownerName,
-                avatarSize = 73.dp
-            )
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(x = (-10).dp, y = (-10).dp)
-                    .background(SpecCyan, CircleShape)
-                    .border(1.5.dp, SpecRoomBg, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                AppIcon(
-                    name = YukiIconName.MIC_FILLED,
-                    contentDescription = "Host microphone",
-                    tint = Color.White,
-                    size = 11.dp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Surface(
-                color = Color(0x33FF9500),
-                shape = CircleShape
-            ) {
-                Text(
-                    text = "Owner",
-                    fontFamily = PoppinsFontFamily,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SpecGoldSeat,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
-                )
-            }
-            Text(
-                text = room.ownerName,
-                fontFamily = PoppinsFontFamily,
-                fontSize = 13.sp,
-                fontStyle = FontStyle.Italic,
-                fontWeight = FontWeight.Medium,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-fun VoiceRoomSeatGrid(
     seats: List<VoiceRoomSeat>,
     speakingLevels: Map<String, Float>,
     currentUserId: String,
+    ownerReconnecting: Boolean,
+    ownerLeft: Boolean,
+    hasSecondaryChip: Boolean,
+    onTopHostClick: () -> Unit,
+    onPartnerSeatClick: () -> Unit,
     onSeatClick: (VoiceRoomSeat) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeOccupiedCount = seats.count { it.isOccupied }
-    val showPairedSpeakerStage = activeOccupiedCount >= 2 && seats.drop(2).none { it.isOccupied }
+    val intimacyEnabled = room.partnerSeatMode.equals("ENABLED", ignoreCase = true)
+    val themeBg = room.backgroundEnum()
+    val showPairedWaveforms = themeBg == RoomBackground.MIDNIGHT || themeBg == RoomBackground.SAKURA
 
-    if (showPairedSpeakerStage) {
-        // S15 active 2-speaker layout with No Songs music indicator & glowing rings
-        val leftSeat = seats.getOrNull(0) ?: VoiceRoomSeat(id = "0", seatIndex = 0)
-        val rightSeat = seats.getOrNull(1) ?: VoiceRoomSeat(id = "1", seatIndex = 1)
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val stageWidth = maxWidth.coerceAtMost(480.dp)
+        val widthScale = min(stageWidth.value / 393f, 1.10f)
+        val topSeatSize = (65.dp * widthScale).coerceIn(48.dp, 72.dp)
+        val stdSeatSize = (52.dp * widthScale).coerceIn(44.dp, 58.dp)
+
+        // Exact vertical cadence (shorter vertical pitch when secondary header chip is absent)
+        val topOffset = if (hasSecondaryChip) 12.dp else 6.dp
+        val gridRowGap = if (hasSecondaryChip) 16.dp else 18.dp
+        val rowHeight = stdSeatSize + 24.dp
+        val topAreaHeight = topSeatSize + 26.dp
+
+        Box(
+            modifier = Modifier
+                .width(stageWidth)
+                .padding(top = topOffset)
         ) {
-            listOf(leftSeat, rightSeat).forEach { seat ->
-                val level = if (seat.isOccupied && seat.micEnabled && !seat.mutedByAdmin) {
-                    speakingLevels[seat.occupantId] ?: 0.2f
-                } else 0f
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    SeatGridItem(
-                        seat = seat,
-                        seatSize = 66.dp,
-                        isSelf = seat.occupantId == currentUserId,
-                        speakingLevel = level,
-                        onClick = { onSeatClick(seat) }
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Surface(
-                        color = Color(0x40000000),
-                        shape = CircleShape
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // TOP ROW: Single Owner seat OR Intimacy Pair (with HeartbeatWaveformConnector)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(topAreaHeight)
+                ) {
+                    val ownerSpeaking = (speakingLevels[room.ownerId] ?: 0f) > 0.02f
+                    val ownerAway = room.ownerId in room.awayUserIds
+                    val ownerDisplayMicMuted = ownerLeft || ownerReconnecting
+
+                    if (!intimacyEnabled) {
+                        val centerX = stageWidth * 0.500f - topSeatSize / 2f
+                        Box(
+                            modifier = Modifier
+                                .offset(x = centerX.coerceAtLeast(0.dp))
+                                .testTag("voice_room_host_card")
                         ) {
-                            AppIcon(
-                                name = YukiIconName.MUSIC_DISC,
-                                contentDescription = null,
-                                tint = SpecCyan,
-                                size = 11.dp
+                            SpecSeatItem(
+                                occupantId = if (ownerLeft) "" else room.ownerId,
+                                occupantName = if (ownerLeft) "" else room.ownerName,
+                                occupantAvatar = room.ownerAvatar,
+                                seatSize = topSeatSize,
+                                plusStrokeSize = 21.dp,
+                                isOccupied = !ownerLeft,
+                                isLocked = false,
+                                isAway = ownerAway,
+                                isReconnecting = ownerReconnecting,
+                                isSelfMuted = ownerDisplayMicMuted,
+                                isAdminMuted = false,
+                                isSpeaking = ownerSpeaking && !ownerAway && !ownerLeft,
+                                contentDesc = if (ownerLeft) "Empty host seat" else room.ownerName,
+                                onClick = onTopHostClick
                             )
-                            Text(
-                                text = "No Songs",
-                                fontFamily = PoppinsFontFamily,
-                                fontSize = 10.sp,
-                                color = Color.White.copy(alpha = 0.85f)
+                        }
+                    } else {
+                        val leftCenterX = stageWidth * 0.356f
+                        val rightCenterX = stageWidth * 0.641f
+                        Box(
+                            modifier = Modifier
+                                .offset(x = (leftCenterX - topSeatSize / 2f).coerceAtLeast(0.dp))
+                                .testTag("voice_room_host_card")
+                        ) {
+                            SpecSeatItem(
+                                occupantId = if (ownerLeft) "" else room.ownerId,
+                                occupantName = if (ownerLeft) "" else room.ownerName,
+                                occupantAvatar = room.ownerAvatar,
+                                seatSize = topSeatSize,
+                                plusStrokeSize = 21.dp,
+                                isOccupied = !ownerLeft,
+                                isLocked = false,
+                                isAway = ownerAway,
+                                isReconnecting = ownerReconnecting,
+                                isSelfMuted = ownerDisplayMicMuted,
+                                isAdminMuted = false,
+                                isSpeaking = ownerSpeaking && !ownerAway && !ownerLeft,
+                                contentDesc = if (ownerLeft) "Empty host seat" else room.ownerName,
+                                onClick = onTopHostClick
+                            )
+                        }
+
+                        // Static 34×22dp HeartbeatWaveformConnector centered between Top Pair
+                        HeartbeatWaveformConnector(
+                            modifier = Modifier.offset(
+                                x = ((leftCenterX + rightCenterX) / 2f) - 17.dp,
+                                y = (topSeatSize / 2f) - 11.dp
+                            )
+                        )
+
+                        val partnerOccupied = room.partnerSeatUserId.isNotBlank()
+                        val partnerSpeaking = partnerOccupied && (speakingLevels[room.partnerSeatUserId] ?: 0f) > 0.02f
+                        Box(
+                            modifier = Modifier
+                                .offset(x = (rightCenterX - topSeatSize / 2f).coerceAtLeast(0.dp))
+                                .testTag("voice_room_partner_seat")
+                        ) {
+                            SpecSeatItem(
+                                occupantId = room.partnerSeatUserId,
+                                occupantName = room.partnerSeatUserName,
+                                occupantAvatar = room.partnerSeatUserAvatar,
+                                seatSize = topSeatSize,
+                                plusStrokeSize = 21.dp,
+                                isOccupied = partnerOccupied,
+                                isLocked = false,
+                                isAway = partnerOccupied && room.partnerSeatUserId in room.awayUserIds,
+                                isReconnecting = false,
+                                isSelfMuted = partnerOccupied,
+                                isAdminMuted = false,
+                                isSpeaking = partnerSpeaking,
+                                contentDesc = if (partnerOccupied) room.partnerSeatUserName else "Partner seat",
+                                onClick = onPartnerSeatClick
                             )
                         }
                     }
                 }
-            }
-        }
-        return
-    }
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val gap = 12.dp
-        val computedSize = ((maxWidth - 32.dp - (gap * 3)) / 4).coerceAtMost(52.dp).coerceAtLeast(44.dp)
+                Spacer(modifier = Modifier.height(10.dp))
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            for (row in 0..1) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    for (col in 0..3) {
-                        val index = row * 4 + col
-                        val seat = seats.getOrNull(index) ?: VoiceRoomSeat(id = index.toString(), seatIndex = index)
-                        val level = if (seat.isOccupied && seat.micEnabled && !seat.mutedByAdmin) {
-                            speakingLevels[seat.occupantId] ?: 0f
-                        } else 0f
-                        SeatGridItem(
-                            seat = seat,
-                            seatSize = computedSize,
-                            isSelf = seat.occupantId == currentUserId,
-                            speakingLevel = level,
-                            onClick = { onSeatClick(seat) },
-                            modifier = Modifier.weight(1f)
-                        )
+                // 2 ROWS × 4 COLUMNS (indices 0..7) at exact 0.120, 0.360, 0.639, 0.880 fractions
+                val colFractions = listOf(0.120f, 0.360f, 0.639f, 0.880f)
+                for (row in 0..1) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowHeight)
+                    ) {
+                        if (showPairedWaveforms) {
+                            // Waveform between C1↔C2 and C3↔C4 only (NEVER between C2↔C3!)
+                            val pairLeftMid = stageWidth * ((colFractions[0] + colFractions[1]) / 2f)
+                            val pairRightMid = stageWidth * ((colFractions[2] + colFractions[3]) / 2f)
+                            HeartbeatWaveformConnector(
+                                modifier = Modifier.offset(
+                                    x = pairLeftMid - 17.dp,
+                                    y = (stdSeatSize / 2f) - 11.dp
+                                )
+                            )
+                            HeartbeatWaveformConnector(
+                                modifier = Modifier.offset(
+                                    x = pairRightMid - 17.dp,
+                                    y = (stdSeatSize / 2f) - 11.dp
+                                )
+                            )
+                        }
+
+                        for (col in 0..3) {
+                            val idx = row * 4 + col
+                            val seat = seats.getOrNull(idx) ?: VoiceRoomSeat(id = idx.toString(), seatIndex = idx)
+                            val slotWidth = stdSeatSize + 14.dp
+                            val centerX = stageWidth * colFractions[col]
+                            val level = if (seat.isOccupied && seat.micEnabled && !seat.mutedByAdmin) {
+                                speakingLevels[seat.occupantId] ?: 0f
+                            } else 0f
+                            val isAway = seat.isOccupied && seat.occupantId in room.awayUserIds
+
+                            Box(
+                                modifier = Modifier
+                                    .width(slotWidth)
+                                    .offset(x = (centerX - slotWidth / 2f).coerceIn(0.dp, stageWidth - slotWidth))
+                                    .testTag("voice_room_seat_${seat.seatIndex}"),
+                                contentAlignment = Alignment.TopCenter
+                            ) {
+                                SpecSeatItem(
+                                    occupantId = seat.occupantId,
+                                    occupantName = seat.occupantName,
+                                    occupantAvatar = seat.occupantAvatar,
+                                    seatSize = stdSeatSize,
+                                    plusStrokeSize = 17.dp,
+                                    isOccupied = seat.isOccupied,
+                                    isLocked = seat.locked,
+                                    isAway = isAway,
+                                    isReconnecting = false,
+                                    isSelfMuted = seat.isOccupied && !seat.micEnabled && !seat.mutedByAdmin,
+                                    isAdminMuted = seat.isOccupied && seat.mutedByAdmin,
+                                    isSpeaking = level > 0.02f && !isAway,
+                                    contentDesc = when {
+                                        seat.isOccupied -> seat.occupantName
+                                        seat.locked -> "Locked seat"
+                                        else -> "Open seat"
+                                    },
+                                    onClick = { onSeatClick(seat) }
+                                )
+                            }
+                        }
+                    }
+                    if (row == 0) {
+                        Spacer(modifier = Modifier.height(gridRowGap))
                     }
                 }
             }
@@ -235,125 +257,182 @@ fun VoiceRoomSeatGrid(
 }
 
 @Composable
-private fun SeatGridItem(
-    seat: VoiceRoomSeat,
+private fun SpecSeatItem(
+    occupantId: String,
+    occupantName: String,
+    occupantAvatar: String,
     seatSize: Dp,
-    isSelf: Boolean,
-    speakingLevel: Float,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    plusStrokeSize: Dp,
+    isOccupied: Boolean,
+    isLocked: Boolean,
+    isAway: Boolean,
+    isReconnecting: Boolean,
+    isSelfMuted: Boolean,
+    isAdminMuted: Boolean,
+    isSpeaking: Boolean,
+    contentDesc: String,
+    onClick: () -> Unit
 ) {
-    val isSpeaking = speakingLevel > 0.02f
+    val reduceMotion = remember {
+        runCatching { !ValueAnimator.areAnimatorsEnabled() }.getOrDefault(false)
+    }
 
-    val pulseTransition = rememberInfiniteTransition(label = "seat_${seat.seatIndex}")
-    val pulseScale by pulseTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "seat_scale"
-    )
-    val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.65f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 800),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "seat_alpha"
-    )
+    val pulseScale: Float
+    val pulseAlpha: Float
+    if (isSpeaking && !reduceMotion) {
+        val infinite = rememberInfiniteTransition(label = "speak_$occupantId")
+        pulseScale = infinite.animateFloat(
+            initialValue = 1.00f,
+            targetValue = 1.10f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "speak_scale"
+        ).value
+        pulseAlpha = infinite.animateFloat(
+            initialValue = 0.80f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "speak_alpha"
+        ).value
+    } else {
+        pulseScale = 1f
+        pulseAlpha = if (isSpeaking) 0.85f else 0f
+    }
 
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(vertical = 2.dp, horizontal = 2.dp)
-            .testTag("voice_room_seat_${seat.seatIndex}"),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .semantics { this.contentDescription = contentDesc }
+            .padding(vertical = 2.dp)
     ) {
         Box(
             modifier = Modifier.size(seatSize),
             contentAlignment = Alignment.Center
         ) {
-            if (!seat.isOccupied) {
-                if (seat.locked) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(SpecRoomSurface, CircleShape)
-                            .border(1.dp, Color(0xFF4A4C58), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
+            if (isSpeaking) {
+                Box(
+                    modifier = Modifier
+                        .size(seatSize + 5.dp)
+                        .scale(pulseScale)
+                        .alpha(pulseAlpha)
+                        .border(2.dp, SpecPrimaryCyan, CircleShape)
+                )
+            }
+
+            if (!isOccupied) {
+                // Empty / Locked seat: 1.3dp #DDBE8A ring (50% alpha if locked), 7% black fill
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = if (isLocked) 0.16f else 0.07f))
+                        .border(
+                            width = 1.3.dp,
+                            color = if (isLocked) SpecGoldRing.copy(alpha = 0.50f) else SpecGoldRing,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isLocked) {
                         AppIcon(
                             name = YukiIconName.SEAT_LOCK,
-                            contentDescription = "Locked seat ${seat.seatIndex + 1}",
-                            tint = Color(0xFF8C8F99),
-                            size = 18.dp
+                            contentDescription = contentDesc,
+                            tint = SpecSeatPlusGrey,
+                            size = plusStrokeSize
                         )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0x18FFFFFF), CircleShape)
-                            .border(1.dp, SpecGoldSeat, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AppIcon(
-                            name = YukiIconName.SEAT_PLUS,
-                            contentDescription = "Take seat ${seat.seatIndex + 1}",
-                            tint = Color(0xFF8C8F99),
-                            size = 18.dp
-                        )
+                    } else {
+                        Canvas(modifier = Modifier.size(plusStrokeSize)) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val stroke = 1.5.dp.toPx()
+                            drawLine(
+                                color = SpecSeatPlusGrey,
+                                start = androidx.compose.ui.geometry.Offset(0f, cy),
+                                end = androidx.compose.ui.geometry.Offset(size.width, cy),
+                                strokeWidth = stroke,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
+                            drawLine(
+                                color = SpecSeatPlusGrey,
+                                start = androidx.compose.ui.geometry.Offset(cx, 0f),
+                                end = androidx.compose.ui.geometry.Offset(cx, size.height),
+                                strokeWidth = stroke,
+                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                            )
+                        }
                     }
                 }
             } else {
-                if (isSpeaking) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .scale(pulseScale)
-                            .alpha(pulseAlpha)
-                            .border(2.dp, SpecOnline, CircleShape)
-                    )
-                }
-
+                // Occupied seat: 1.3dp #DDBE8A ring (plus outer 2dp cyan ring when speaking)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            when {
-                                isSpeaking -> Modifier.border(2.dp, SpecOnline, CircleShape).padding(2.dp)
-                                isSelf -> Modifier.border(1.5.dp, SpecGoldSeat, CircleShape).padding(2.dp)
-                                else -> Modifier.border(1.dp, SpecGoldSeat, CircleShape).padding(1.dp)
-                            }
+                            if (isSpeaking) Modifier.border(2.dp, SpecPrimaryCyan, CircleShape).padding(2.dp)
+                            else Modifier
                         )
                         .clip(CircleShape)
-                        .background(SpecRoomSurface),
+                        .border(1.3.dp, SpecGoldRing, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     YukiAvatar(
-                        imageUrl = seat.occupantAvatar,
-                        name = seat.occupantName,
-                        size = seatSize - 4.dp
+                        imageUrl = occupantAvatar,
+                        name = occupantName,
+                        size = seatSize - 2.dp
                     )
+
+                    if (isAway) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.60f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Leave",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
+                    } else if (isReconnecting) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.50f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 }
 
-                val micActive = seat.micEnabled && !seat.mutedByAdmin
-                if (!micActive) {
+                // Mic status badge (18dp lower-right)
+                if (isAdminMuted || isSelfMuted) {
                     Box(
                         modifier = Modifier
-                            .size(16.dp)
+                            .size(18.dp)
                             .align(Alignment.BottomEnd)
-                            .background(SpecRoomBg, CircleShape)
-                            .border(1.dp, Color(0xFF4A4C58), CircleShape),
+                            .clip(CircleShape)
+                            .background(if (isAdminMuted) SpecBadgeRed else SpecRoomCardDark)
+                            .border(1.dp, SpecRoomRaisedRim, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         AppIcon(
                             name = YukiIconName.MIC_OFF,
-                            contentDescription = "Mic muted",
+                            contentDescription = if (isAdminMuted) "Muted by admin" else "Mic muted",
                             tint = Color.White,
                             size = 10.dp
                         )
@@ -362,21 +441,21 @@ private fun SeatGridItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = when {
-                seat.isOccupied -> seat.occupantName
-                seat.locked -> "Locked"
-                else -> "${seat.seatIndex + 1}"
-            },
-            fontFamily = PoppinsFontFamily,
-            fontSize = 11.sp,
-            color = if (seat.isOccupied) Color.White else Color(0xFF8C8F99),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 68.dp)
-        )
+        // Strict §4.4: empty seats show NO labels/numbers below! Only occupied seats show single-line centered name.
+        if (isOccupied && occupantName.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = occupantName,
+                fontFamily = FigtreeFontFamily,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = Color(0xFFD5D6DB),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = seatSize + 14.dp)
+            )
+        }
     }
 }
 
@@ -385,75 +464,88 @@ fun VoiceRoomMessageRow(
     message: VoiceRoomMessage,
     roomOwnerId: String = "",
     adminUids: List<String> = emptyList(),
+    showCardBackground: Boolean = true,
     onGuidelineClick: (() -> Unit)? = null,
     onSenderClick: () -> Unit = {}
 ) {
+    val cardColor = if (showCardBackground) SpecRoomCardDark else Color.Transparent
     when (message.typeEnum()) {
         RoomMessageType.SYSTEM -> {
-            val isWelcome = message.id == "msg_welcome"
-            SystemNotice(
-                text = message.body,
-                regulationsHighlight = if (isWelcome) "Regulations Of The Voice Room" else "",
-                modifier = Modifier.then(
-                    if (isWelcome && onGuidelineClick != null) Modifier.clickable(onClick = onGuidelineClick) else Modifier
-                )
-            )
+            val isWelcome = message.id == "msg_welcome" ||
+                message.body.contains("Regulations Of The Voice Room", ignoreCase = true)
+            Surface(
+                color = cardColor,
+                shape = RoundedCornerShape(9.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .then(if (isWelcome && onGuidelineClick != null) Modifier.clickable(onClick = onGuidelineClick) else Modifier)
+                        .padding(horizontal = if (showCardBackground) 10.dp else 4.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppIcon(
+                        name = YukiIconName.SYSTEM_BELL,
+                        contentDescription = null,
+                        tint = SpecSystemYellow,
+                        size = 14.dp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "system: ${message.body}",
+                            fontFamily = FigtreeFontFamily,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = SpecSystemYellow
+                        )
+                        if (isWelcome && onGuidelineClick != null) {
+                            Text(
+                                text = "Regulations Of The Voice Room",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 12.sp,
+                                color = Color(0xFF75767B)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         RoomMessageType.IMAGE -> {
             Surface(
-                color = SpecRoomBubbleBg,
-                shape = RoundedCornerShape(10.dp)
+                color = cardColor,
+                shape = RoundedCornerShape(9.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(horizontal = if (showCardBackground) 10.dp else 4.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.Top
                 ) {
                     YukiAvatar(
                         imageUrl = message.senderAvatar,
                         name = message.senderName,
-                        size = 26.dp,
+                        size = 24.dp,
                         modifier = Modifier.clickable(onClick = onSenderClick)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = message.senderName,
-                            fontFamily = PoppinsFontFamily,
+                            fontFamily = FigtreeFontFamily,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White
                         )
                         if (!message.mediaUrl.isNullOrBlank()) {
                             val bundledRes = parseBundledDrawableRes(message.mediaUrl)
-                            if (bundledRes != null) {
-                                AsyncImage(
-                                    model = bundledRes,
-                                    contentDescription = "Shared photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .widthIn(max = 180.dp)
-                                        .height(130.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                )
-                            } else {
-                                AsyncImage(
-                                    model = message.mediaUrl,
-                                    contentDescription = "Shared photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .widthIn(max = 180.dp)
-                                        .height(130.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                )
-                            }
-                        }
-                        if (message.body.isNotBlank() && message.body != "Shared a photo") {
-                            Text(
-                                text = message.body,
-                                fontFamily = PoppinsFontFamily,
-                                fontSize = 14.sp,
-                                color = Color(0xFFD0D2DA)
+                            AsyncImage(
+                                model = bundledRes ?: message.mediaUrl,
+                                contentDescription = "Shared photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .widthIn(max = 180.dp)
+                                    .height(130.dp)
+                                    .clip(RoundedCornerShape(9.dp))
                             )
                         }
                     }
@@ -463,8 +555,8 @@ fun VoiceRoomMessageRow(
 
         RoomMessageType.GIFT -> {
             Surface(
-                color = Color(0xFF3E2942),
-                shape = RoundedCornerShape(10.dp)
+                color = if (showCardBackground) SpecRoomCardDark else Color(0x44212227),
+                shape = RoundedCornerShape(9.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -476,14 +568,14 @@ fun VoiceRoomMessageRow(
                     AppIcon(
                         name = YukiIconName.CHAT_GIFT,
                         contentDescription = "Gift",
-                        size = 20.dp
+                        size = 18.dp
                     )
                     Text(
-                        text = "${message.senderName} sent ${message.giftName ?: "Gift"} (${message.giftValue ?: 49} coins)",
-                        fontFamily = PoppinsFontFamily,
+                        text = "${message.senderName} sent ${message.giftName ?: "Gift"} (${message.giftValue ?: 49})",
+                        fontFamily = FigtreeFontFamily,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFFFD86B),
+                        color = SpecSystemYellow,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -492,15 +584,51 @@ fun VoiceRoomMessageRow(
 
         else -> {
             val isAdminSender = message.senderId == roomOwnerId || message.senderId in adminUids
-            RoomChatMessage(
-                message = message,
-                isAdminSender = isAdminSender,
-                onSenderClick = onSenderClick
-            )
+            Surface(
+                color = cardColor,
+                shape = RoundedCornerShape(9.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clickable(onClick = onSenderClick)
+                        .padding(horizontal = if (showCardBackground) 10.dp else 4.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (isAdminSender) {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(CircleShape)
+                                .background(SpecAdminBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppIcon(
+                                name = YukiIconName.ADMIN_PERSON_GEAR,
+                                contentDescription = "Admin",
+                                tint = SpecAdminFg,
+                                size = 10.dp
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${message.senderName}: ${message.body}",
+                        fontFamily = FigtreeFontFamily,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = Color.White
+                    )
+                }
+            }
         }
     }
 }
 
+/**
+ * §4.7 Voice Room Bottom Control Bar:
+ * Order: Speaker | Mic | "Type..." | Emoji | Gift | Chest | More (no bar background).
+ * Uses 31dp visuals (#212227 with 1dp #424348 rim on Speaker/Mic/More) and 48dp height.
+ */
 @Composable
 fun VoiceRoomBottomControlBar(
     isSeated: Boolean,
@@ -509,6 +637,7 @@ fun VoiceRoomBottomControlBar(
     speakerMuted: Boolean,
     banTextForMe: Boolean,
     banPhotoForMe: Boolean,
+    enabled: Boolean = true,
     onToggleMic: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onPickPhoto: () -> Unit,
@@ -521,195 +650,224 @@ fun VoiceRoomBottomControlBar(
     var draftText by remember { mutableStateOf("") }
     val micLive = isSeated && micEnabled && !mutedByAdmin
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 10.dp)
     ) {
-        // 1. Speaker Toggle (36dp circle, white@10%)
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(if (speakerMuted) SpecRed.copy(alpha = 0.25f) else Color(0x1EFFFFFF))
-                .clickable(onClick = onToggleSpeaker)
-                .testTag("voice_room_speaker_button"),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(
-                name = if (speakerMuted) YukiIconName.SPEAKER_OFF else YukiIconName.SPEAKER_WAVES,
-                contentDescription = if (speakerMuted) "Unmute room audio" else "Mute room audio",
-                tint = if (speakerMuted) SpecRed else Color.White,
-                size = 18.dp
-            )
-        }
+        val narrowScreen = maxWidth < 360.dp
+        val typingActive = draftText.isNotBlank() && enabled
 
-        // 2. Flexible "Type…" pill input (white@10% fill, height 36dp)
         Row(
             modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 36.dp)
-                .clip(CircleShape)
-                .background(Color(0x1EFFFFFF))
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxWidth()
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (banTextForMe) {
-                Text(
-                    text = "Text chat is off",
-                    fontFamily = PoppinsFontFamily,
-                    fontSize = 13.sp,
-                    color = Color(0xFF8C8F99),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                Box(modifier = Modifier.weight(1f)) {
-                    if (draftText.isEmpty()) {
-                        Text(
-                            text = "Type…",
-                            fontFamily = PoppinsFontFamily,
-                            fontSize = 13.sp,
-                            color = Color(0xFF9EA2B3)
+            // 1. Speaker (31dp raised circle)
+            Box(
+                modifier = Modifier
+                    .size(40.dp, 48.dp)
+                    .clickable(enabled = enabled, onClick = onToggleSpeaker)
+                    .testTag("voice_room_speaker_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(31.dp)
+                        .clip(CircleShape)
+                        .background(if (speakerMuted) SpecBadgeRed.copy(alpha = 0.25f) else SpecRoomCardDark)
+                        .border(1.dp, SpecRoomRaisedRim, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppIcon(
+                        name = if (speakerMuted) YukiIconName.SPEAKER_OFF else YukiIconName.SPEAKER_WAVES,
+                        contentDescription = if (speakerMuted) "Unmute room audio" else "Mute room audio",
+                        tint = if (speakerMuted) SpecBadgeRed else Color(0xFFB5B7BE),
+                        size = 16.dp
+                    )
+                }
+            }
+
+            // 2. Mic (31dp raised circle)
+            Box(
+                modifier = Modifier
+                    .size(40.dp, 48.dp)
+                    .clickable(enabled = enabled, onClick = onToggleMic)
+                    .testTag("voice_room_mic_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(31.dp)
+                        .clip(CircleShape)
+                        .background(if (micLive) SpecPrimaryCyan else SpecRoomCardDark)
+                        .border(1.dp, if (micLive) SpecPrimaryCyan else SpecRoomRaisedRim, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppIcon(
+                        name = if (micLive) YukiIconName.MIC_FILLED else YukiIconName.MIC_OFF,
+                        contentDescription = if (micLive) "Mute microphone" else "Unmute microphone",
+                        tint = Color.White,
+                        size = 16.dp
+                    )
+                }
+            }
+
+            // 3. Input pill ("Type...") — min 96dp on narrow devices
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(min = 96.dp)
+                    .height(31.dp)
+                    .clip(CircleShape)
+                    .background(SpecRoomCardDark)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!enabled || banTextForMe) {
+                    Text(
+                        text = if (!enabled) "Room ended" else "Text chat is off",
+                        fontFamily = FigtreeFontFamily,
+                        fontSize = 13.sp,
+                        color = Color(0xFF9D9EA3),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (draftText.isEmpty()) {
+                            Text(
+                                text = "Type…",
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 13.sp,
+                                color = Color(0xFF9D9EA3)
+                            )
+                        }
+                        BasicTextField(
+                            value = draftText,
+                            onValueChange = { if (it.length <= 500) draftText = it },
+                            singleLine = true,
+                            textStyle = YukiThemeTokens.typography.roomBody13.copy(color = Color.White),
+                            cursorBrush = SolidColor(SpecPrimaryCyan),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                            keyboardActions = KeyboardActions(onSend = {
+                                if (draftText.isNotBlank()) {
+                                    onSendMessage(draftText)
+                                    draftText = ""
+                                }
+                            }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("voice_room_chat_input")
                         )
                     }
-                    BasicTextField(
-                        value = draftText,
-                        onValueChange = { if (it.length <= 500) draftText = it },
-                        singleLine = true,
-                        textStyle = YukiThemeTokens.typography.body14.copy(color = Color.White, fontSize = 13.sp),
-                        cursorBrush = SolidColor(SpecCyan),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = {
-                            if (draftText.isNotBlank()) {
-                                onSendMessage(draftText)
-                                draftText = ""
-                            }
-                        }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("voice_room_chat_input")
+                }
+            }
+
+            if (typingActive) {
+                // Active IME typing swaps Gift/Chest/More for a cyan Send pill
+                Surface(
+                    color = SpecPrimaryCyan,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .height(31.dp)
+                        .clickable {
+                            onSendMessage(draftText)
+                            draftText = ""
+                        }
+                        .testTag("voice_room_send_chat_button")
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Send",
+                            fontFamily = FigtreeFontFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            } else {
+                // 4. Emoji (36×48 compact hit target per §4.7)
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 48.dp)
+                        .clickable(enabled = enabled, onClick = onOpenEmojiBar),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppIcon(
+                        name = YukiIconName.CHAT_EMOJI,
+                        contentDescription = "Emoji",
+                        size = 24.dp
                     )
                 }
 
-                if (draftText.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(6.dp))
+                // 5. Gift
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 48.dp)
+                        .clickable(enabled = enabled, onClick = onOpenGiftSheet),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppIcon(
+                        name = YukiIconName.CHAT_GIFT,
+                        contentDescription = "Send room gift",
+                        size = 24.dp
+                    )
+                }
+
+                // 6. Treasure Chest (hidden on <360dp widths, moved into More tools)
+                if (!narrowScreen) {
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(SpecCyan)
-                            .clickable {
-                                onSendMessage(draftText)
-                                draftText = ""
-                            }
-                            .testTag("voice_room_send_chat_button"),
+                            .size(width = 36.dp, height = 48.dp)
+                            .clickable(enabled = enabled, onClick = onOpenTreasureChest),
                         contentAlignment = Alignment.Center
                     ) {
                         AppIcon(
-                            name = YukiIconName.FEED_SEND,
-                            contentDescription = "Send message",
+                            name = YukiIconName.TREASURE_CHEST,
+                            contentDescription = "Room rewards chest",
+                            size = 24.dp
+                        )
+                    }
+                }
+
+                // 7. More (2×2 four outlined circles)
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 48.dp)
+                        .clickable(enabled = enabled, onClick = onOpenMoreTools)
+                        .testTag("voice_room_more_tools_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(31.dp)
+                            .clip(CircleShape)
+                            .background(SpecRoomCardDark)
+                            .border(1.dp, SpecRoomRaisedRim, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppIcon(
+                            name = YukiIconName.GRID_FOUR,
+                            contentDescription = "Room tools",
                             tint = Color.White,
-                            size = 13.dp
+                            size = 16.dp
                         )
                     }
                 }
             }
         }
-
-        // 3. Gift Icon
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(Color(0x1EFFFFFF))
-                .clickable(onClick = onOpenGiftSheet),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(
-                name = YukiIconName.CHAT_GIFT,
-                contentDescription = "Send room gift",
-                size = 19.dp
-            )
-        }
-
-        // 4. Emoji Icon
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(Color(0x1EFFFFFF))
-                .clickable(onClick = onOpenEmojiBar),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(
-                name = YukiIconName.CHAT_EMOJI,
-                contentDescription = "Emoji",
-                size = 19.dp
-            )
-        }
-
-        // 5. Treasure Chest Icon
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(Color(0x1EFFFFFF))
-                .clickable(onClick = onOpenTreasureChest),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(
-                name = YukiIconName.TREASURE_CHEST,
-                contentDescription = "Room rewards chest",
-                size = 19.dp
-            )
-        }
-
-        // 6. 4-grid Menu (Photo / Room tools)
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(Color(0x1EFFFFFF))
-                .clickable(onClick = if (!banPhotoForMe) onPickPhoto else onOpenMoreTools),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(
-                name = YukiIconName.GRID_FOUR,
-                contentDescription = "Room tools",
-                tint = Color.White,
-                size = 17.dp
-            )
-        }
-
-        // 7. Mic button
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(if (micLive) SpecCyan else Color(0x1EFFFFFF))
-                .clickable(onClick = onToggleMic)
-                .testTag("voice_room_mic_button"),
-            contentAlignment = Alignment.Center
-        ) {
-            AppIcon(
-                name = if (micLive) YukiIconName.MIC_FILLED else YukiIconName.MIC_OFF,
-                contentDescription = if (micLive) "Mute microphone" else "Unmute microphone",
-                tint = Color.White,
-                size = 17.dp
-            )
-        }
     }
 }
 
-/**
- * S-VR5a Emoji Panel: 6-column dark panel with category tabs & system emoji grid
- */
 @Composable
 fun VoiceRoomEmojiStrip(
     onSelectEmoji: (String) -> Unit,
@@ -725,13 +883,13 @@ fun VoiceRoomEmojiStrip(
     var selectedCat by remember { mutableIntStateOf(0) }
 
     Surface(
-        color = SpecRoomBg,
+        color = SpecRoomCardDark,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(SpecRoomSurface)
+                .background(SpecRoomCardDark)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Row(
@@ -745,10 +903,10 @@ fun VoiceRoomEmojiStrip(
                     categories.forEachIndexed { idx, (title, _) ->
                         Text(
                             text = title,
-                            fontFamily = PoppinsFontFamily,
+                            fontFamily = FigtreeFontFamily,
                             fontSize = 12.sp,
                             fontWeight = if (selectedCat == idx) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selectedCat == idx) SpecCyan else Color(0xFF8C8F99),
+                            color = if (selectedCat == idx) SpecPrimaryCyan else Color(0xFF9D9EA3),
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable { selectedCat = idx }
@@ -756,11 +914,11 @@ fun VoiceRoomEmojiStrip(
                         )
                     }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     AppIcon(
                         name = YukiIconName.CLOSE_X,
                         contentDescription = "Close emojis",
-                        tint = Color(0xFF8C8F99),
+                        tint = Color(0xFF9D9EA3),
                         size = 16.dp
                     )
                 }

@@ -110,10 +110,12 @@ fun YukiPushedTopBar(
     backContentDescription: String = "Back",
     containerColor: Color = YukiThemeTokens.colors.canvas,
     contentColor: Color = YukiThemeTokens.colors.textPrimary,
-    trailingAction: @Composable (() -> Unit)? = null
+    trailingAction: @Composable (() -> Unit)? = null,
+    trailingContent: @Composable (() -> Unit)? = null
 ) {
     val typo = YukiThemeTokens.typography
     val dimens = YukiThemeTokens.dimens
+    val effectiveTrailing = trailingAction ?: trailingContent
 
     Surface(
         color = containerColor,
@@ -153,14 +155,14 @@ fun YukiPushedTopBar(
                     .padding(horizontal = 64.dp)
             )
 
-            if (trailingAction != null) {
+            if (effectiveTrailing != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    trailingAction()
+                    effectiveTrailing()
                 }
             }
         }
@@ -237,11 +239,11 @@ data class YukiBottomNavItemData(
     @DrawableRes val unselectedIconRes: Int? = null
 )
 
-private val NavBarSelectedCyan = Color(0xFF16D5EF)
-private val NavBarSelectedText = Color(0xFF1C1B4A)
-private val NavBarUnselectedGrey = Color(0xFFB4B8C7)
-private val NavBarRedBadge = Color(0xFFFF4D55)
-private val NavBarHairline = Color(0xFFE8F2FB)
+private val NavBarSelectedCyan = SpecNavActiveCyan
+private val NavBarSelectedText = SpecNavLabelActive
+private val NavBarUnselectedGrey = SpecNavLabelInactive
+private val NavBarRedBadge = SpecBadgeRed
+private val NavBarHairline = SpecHairlineDivider
 
 @Composable
 fun YukiBottomNavBar(
@@ -253,24 +255,26 @@ fun YukiBottomNavBar(
     currentPageOffset: Float = items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0).toFloat()
 ) {
     val colors = YukiThemeTokens.colors
-    val typo = YukiThemeTokens.typography
-    val barBg = if (colors.isDark) colors.surface else Color(0xFFFFFFFF)
+    val barBg = if (colors.isDark) colors.surface else Color.White
     val selectedLabelColor = if (colors.isDark) colors.textPrimary else NavBarSelectedText
     val unselectedColor = if (colors.isDark) colors.textSecondary else NavBarUnselectedGrey
 
     Surface(
         color = barBg,
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column {
-            HorizontalDivider(thickness = 0.5.dp, color = if (colors.isDark) colors.outline else NavBarHairline)
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = if (colors.isDark) colors.outline else NavBarHairline
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .height(60.dp)
+                    .height(62.dp)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -294,7 +298,7 @@ fun YukiBottomNavBar(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Box(
-                            modifier = Modifier.size(34.dp),
+                            modifier = Modifier.size(30.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             val iconRes = if (isSelected) item.selectedIconRes else item.unselectedIconRes
@@ -306,7 +310,7 @@ fun YukiBottomNavBar(
                                     contentDescription = item.label,
                                     tint = if (isSelected) null else unselectedColor,
                                     variant = if (isSelected) IconVariant.ACTIVE else IconVariant.INACTIVE,
-                                    size = 26.dp,
+                                    size = 25.dp,
                                     modifier = Modifier.scale(iconScale)
                                 )
                             } else if (iconRes != null) {
@@ -315,28 +319,29 @@ fun YukiBottomNavBar(
                                     contentDescription = item.label,
                                     tint = iconTint,
                                     modifier = Modifier
-                                        .size(26.dp)
+                                        .size(25.dp)
                                         .scale(iconScale)
                                 )
                             }
                             if (item.unreadCount > 0) {
+                                val badgeText = if (item.unreadCount > 99) "99+" else item.unreadCount.toString()
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .heightIn(min = 16.dp)
-                                        .widthIn(min = 16.dp)
+                                        .offset(x = 5.dp, y = (-2).dp)
+                                        .heightIn(min = 17.dp)
+                                        .widthIn(min = 17.dp)
                                         .clip(CircleShape)
                                         .background(NavBarRedBadge)
-                                        .padding(horizontal = 4.dp),
+                                        .padding(horizontal = if (badgeText.length > 1) 4.dp else 0.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = if (item.unreadCount > 99) "99+" else item.unreadCount.toString(),
-                                        style = typo.meta11.copy(
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            lineHeight = 12.sp
-                                        ),
+                                        text = badgeText,
+                                        fontFamily = FigtreeFontFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 12.sp,
                                         color = Color.White,
                                         maxLines = 1
                                     )
@@ -345,8 +350,8 @@ fun YukiBottomNavBar(
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(top = 2.dp, end = 2.dp)
-                                        .size(8.dp)
+                                        .offset(x = 2.dp, y = 1.dp)
+                                        .size(9.dp)
                                         .clip(CircleShape)
                                         .background(NavBarRedBadge)
                                 )
@@ -355,12 +360,11 @@ fun YukiBottomNavBar(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = item.label,
-                            style = typo.meta11.copy(
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                letterSpacing = 0.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            ),
+                            fontFamily = FigtreeFontFamily,
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp,
+                            letterSpacing = 0.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) selectedLabelColor else unselectedColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

@@ -283,3 +283,96 @@ fun formatMaskedYukiId(rawId: String): String {
     val last2 = clean.takeLast(2)
     return "YK-$first2••••$last2"
 }
+
+// ============================================================================
+// Gold Shop & QR Verification Commerce Models (§8)
+// ============================================================================
+
+data class GoldPackage(
+    val id: String,
+    val tier: Int,
+    val baseGold: Int,
+    val bonusGold: Int,
+    val priceInr: Int,
+    val hasGiftBroadcast: Boolean = false
+) {
+    val totalGold: Int get() = baseGold + bonusGold
+    val amountPaise: Long get() = priceInr * 100L
+    val formattedPrice: String get() = "₹$priceInr"
+}
+
+enum class GoldOrderStatus(val label: String, val isTerminal: Boolean = false) {
+    CREATED("Created"),
+    AWAITING_PAYMENT("Awaiting Payment"),
+    UPLOADING("Uploading Proof"),
+    SUBMIT_FAILED("Submission Failed"),
+    SUBMITTED("Submitted"),
+    PENDING("Pending Verification"),
+    NEEDS_INFO("Additional Proof Needed"),
+    APPROVED("Approved", isTerminal = true),
+    REJECTED("Rejected", isTerminal = true),
+    EXPIRED("Expired", isTerminal = true),
+    CANCELLED("Cancelled", isTerminal = true),
+    REFUNDED("Refunded", isTerminal = true)
+}
+
+data class GoldOrder(
+    val id: String,
+    val userId: String,
+    val packageId: String,
+    val baseGold: Int,
+    val bonusGold: Int,
+    val totalGold: Int,
+    val amountPaise: Long,
+    val priceInr: Int,
+    val status: GoldOrderStatus,
+    val qrMode: String = "VERIFIED_MERCHANT_ONLY",
+    val qrVersion: String = "v1",
+    val payeeName: String = "YUKI Official Store",
+    val utr: String = "",
+    val proofUri: String? = null,
+    val proofHash: String? = null,
+    val paymentDateNote: String = "",
+    val reviewReason: String? = null,
+    val reviewedBy: String? = null,
+    val verificationRef: String? = null,
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val expiresAtMs: Long = createdAtMs + 15 * 60_000L,
+    val submittedAtMs: Long? = null,
+    val decidedAtMs: Long? = null,
+    val creditedLedgerId: String? = null
+)
+
+data class GoldShopFeatureConfig(
+    // §8.0 Release Blocker: default OFF unless Play billing/merchant QR policy flag is explicitly enabled
+    val qrPaymentEnabled: Boolean = false,
+    val qrAssetPath: String = "payment_qr.png",
+    val qrAssetPresent: Boolean = false,
+    val roomRedesignEnabled: Boolean = true,
+    val ownerContinuationEnabled: Boolean = true,
+    val floatingChatBubbleEnabled: Boolean = true
+)
+
+val YUKI_GOLD_PACKAGES = listOf(
+    GoldPackage(id = "gold_1500", tier = 1, baseGold = 1500, bonusGold = 50, priceInr = 99),
+    GoldPackage(id = "gold_3000", tier = 2, baseGold = 3000, bonusGold = 150, priceInr = 199),
+    GoldPackage(id = "gold_7500", tier = 3, baseGold = 7500, bonusGold = 450, priceInr = 499),
+    GoldPackage(id = "gold_15000", tier = 4, baseGold = 15000, bonusGold = 1200, priceInr = 999),
+    GoldPackage(id = "gold_30000", tier = 5, baseGold = 30000, bonusGold = 3000, priceInr = 1999),
+    GoldPackage(id = "gold_75000", tier = 6, baseGold = 75000, bonusGold = 9000, priceInr = 4999, hasGiftBroadcast = true)
+)
+
+data class ReservedZoneRect(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+) {
+    fun overlaps(other: ReservedZoneRect, margin: Float = 8f): Boolean {
+        return !(right + margin <= other.left ||
+            left - margin >= other.right ||
+            bottom + margin <= other.top ||
+            top - margin >= other.bottom)
+    }
+}
+

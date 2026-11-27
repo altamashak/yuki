@@ -78,6 +78,97 @@ val SpecAdminBadgeBg = Color(0xFFE8F1FD)
 val SpecDisabledCyan = Color(0xFF9FE6F7)
 val SpecGrabberGrey = Color(0xFFD5D7DE)
 
+// ============================================================================
+// Master Redesign Tokens (R01–R12, §9.1–§9.2, §13 Accessibility)
+// ============================================================================
+val SpecPrimaryCyan = Color(0xFF00CCF9)
+val SpecFloatingChatCyan = Color(0xFF01CCF9)
+val SpecNavActiveCyan = Color(0xFF39EDF3)
+val SpecNavLabelActive = Color(0xFF21212E)
+val SpecNavLabelInactive = Color(0xFFA7A8AF)
+
+val SpecGoldRing = Color(0xFFDDBE8A)
+val SpecSeatPlusGrey = Color(0xFFA9AAB0)
+val SpecSystemYellow = Color(0xFFF5CF3D)
+
+val SpecRoomCharcoal = Color(0xFF2A2B30)
+val SpecRoomCardDark = Color(0xFF212227)
+val SpecRoomRaisedRim = Color(0xFF424348)
+val SpecNeonBg = Color(0xFF040420)
+val SpecBlueNightStart = Color(0xFF002657)
+val SpecBlueNightEnd = Color(0xFF00367C)
+
+val SpecTextPrimaryDark = Color(0xFF1B1A29)
+val SpecProfileNameDark = Color(0xFF1B1D33)
+val SpecTextBody = Color(0xFF21212C)
+val SpecTextMutedContrast = Color(0xFF6F7180)        // §13 contrast fix over pale grey
+val SpecR08NavyLabel = Color(0xFF2F334B)
+val SpecHairlineDivider = Color(0xFFF1F1F3)
+
+val SpecOnlineFg = Color(0xFF2EA874)
+val SpecOnlineBg = Color(0xFFF1FBF0)
+val SpecMembersFg = Color(0xFFD9812F)
+val SpecMembersBg = Color(0xFFFFF6ED)
+val SpecOwnerFg = Color(0xFFE8A93A)
+val SpecOwnerBg = Color(0xFFFFF6DC)
+val SpecAdminFg = Color(0xFF2F9BD6)
+val SpecAdminBg = Color(0xFFE5F8FF)
+val SpecFriendsChipBg = Color(0xFFFEF0EF)
+val SpecFriendsChipFg = Color(0xFFE8767C)
+val SpecChatsChipBg = Color(0xFFE1FEF0)
+val SpecChatsChipFg = Color(0xFF45B986)
+val SpecExpPanelBg = Color(0xFFF7FAFB)
+
+val SpecBadgeRed = Color(0xFFFC5253)
+val SpecHomeLiveDotRed = Color(0xFFFC2C37)
+val SpecAmberPending = Color(0xFFF59A2E)
+val SpecXpTrackOrange = Color(0xFFFDAA5B)
+val SpecBonusTagBg = Color(0xFFFEEB97)
+val SpecGoldPriceText = Color(0xFFF06E09)
+val SpecRankingMyCardBg = Color(0xFFF6F1FD)
+val SpecTaskProgressBg = Color(0xFFEEF5FF)
+val SpecTaskCardBorder = Color(0xFFEEF0F4)
+
+val YukiBlueNightGradient = Brush.verticalGradient(
+    colors = listOf(SpecBlueNightStart, SpecBlueNightEnd)
+)
+
+val YukiShopCardGradient = Brush.linearGradient(
+    colors = listOf(
+        Color(0xFFF9C039),
+        Color(0xFFFF822E),
+        Color(0xFFFE6943),
+        Color(0xFFFC577F)
+    )
+)
+
+val YukiPaymentBannerGradient = Brush.horizontalGradient(
+    colors = listOf(
+        Color(0xFFFF9422),
+        Color(0xFFFF8235),
+        Color(0xFFFE3BA4)
+    )
+)
+
+val YukiUploadGradient = Brush.horizontalGradient(
+    colors = listOf(
+        Color(0xFFFEAA27),
+        Color(0xFFFE5B58),
+        Color(0xFFFF4983)
+    )
+)
+
+val YukiFreeBadgeGradient = Brush.horizontalGradient(
+    colors = listOf(
+        Color(0xFFFD91EE),
+        Color(0xFFFF6EC7)
+    )
+)
+
+val YukiR08RankingPurple = Color(0xFF9049F8)
+val YukiR08TasksBlue = Color(0xFF4A86F0)
+val YukiR08FriendsTeal = Color(0xFF25CDCE)
+
 // Compatibility aliases preserving existing code (AuthScreen, Privacy screens, etc.)
 val YukiViolet = SpecPurple
 val YukiVioletPressed = SpecPurplePressed
@@ -148,7 +239,35 @@ val YukiRingGradient = Brush.linearGradient(
     colors = listOf(SpecPurple, Color(0xFFEC4899))
 )
 
+val SpecCreateBannerGradientAlias = YukiRelatedBannerGradient
 val YukiCreateBannerGradient = YukiRelatedBannerGradient
+
+val SpecBgAlt = SpecSettingsGap
+val SpecDivider = SpecCardBorder
+val SpecOrange = SpecOwnerTagText
+val SpecAdminAmber = Color(0xFFF59E0B)
+val SpecMysteryBg = Color(0xFF1F1D3A)
+val SpecRoomSurface = SpecRoomNoticeBg
+
+val SpecOnlineCardGradient = Brush.verticalGradient(
+    colors = listOf(SpecOnlineCardBg, Color.White)
+)
+
+val YukiCyanCardGradient = Brush.horizontalGradient(
+    colors = listOf(Color(0xFFD8F6FD), Color(0xFFEBF9FE))
+)
+
+val YukiHexRankingGradient = Brush.linearGradient(
+    colors = listOf(Color(0xFFA855F7), SpecPurple)
+)
+
+val YukiHexTasksGradient = Brush.linearGradient(
+    colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB))
+)
+
+val YukiHexFriendsGradient = Brush.linearGradient(
+    colors = listOf(SpecCyan, Color(0xFF14B8A6))
+)
 
 val YukiSwatchColors = listOf(
     SpecBg,

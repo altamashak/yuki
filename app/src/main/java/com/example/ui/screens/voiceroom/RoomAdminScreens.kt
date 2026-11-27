@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.YukiShowcaseSeeds
+import com.example.model.AdminPermission
 import com.example.model.VoiceRoom
 import com.example.model.VoiceRoomMember
 import com.example.ui.components.*
@@ -41,7 +42,8 @@ fun AdminsScreen(
     isOwner: Boolean,
     onToggleAdmin: (uid: String, makeAdmin: Boolean) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUpdateAdminPermissions: (uid: String, Set<AdminPermission>) -> Unit = { _, _ -> }
 ) {
     BackHandler(onBack = onBack)
 
@@ -49,6 +51,7 @@ fun AdminsScreen(
     var removedSeedIds by remember { mutableStateOf(setOf<String>()) }
     var addedSeedCandidates by remember { mutableStateOf(listOf<YukiShowcaseSeeds.AdminCandidateSeed>()) }
     var menuTarget by remember { mutableStateOf<YukiShowcaseSeeds.AdminCandidateSeed?>(null) }
+    var permissionEditTarget by remember { mutableStateOf<YukiShowcaseSeeds.AdminCandidateSeed?>(null) }
 
     val liveAdmins = remember(members, room.adminUids) {
         members.filter { it.userId in room.adminUids }.map { m ->
@@ -226,9 +229,19 @@ fun AdminsScreen(
                         ) {
                             if (isOwner) {
                                 DropdownMenuItem(
-                                    text = { Text("Remove Admin", fontFamily = PoppinsFontFamily, color = SpecRed) },
+                                    text = { Text("Permissions", fontFamily = FigtreeFontFamily, color = SpecTextPrimaryDark) },
                                     leadingIcon = {
-                                        AppIcon(YukiIconName.PERSON_REMOVE, contentDescription = null, tint = SpecRed, size = 18.dp)
+                                        AppIcon(YukiIconName.ADMIN_PERSON_GEAR, contentDescription = null, tint = SpecPrimaryCyan, size = 18.dp)
+                                    },
+                                    onClick = {
+                                        menuTarget = null
+                                        permissionEditTarget = admin
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Remove Admin", fontFamily = FigtreeFontFamily, color = SpecBadgeRed) },
+                                    leadingIcon = {
+                                        AppIcon(YukiIconName.PERSON_REMOVE, contentDescription = null, tint = SpecBadgeRed, size = 18.dp)
                                     },
                                     onClick = {
                                         menuTarget = null
@@ -287,6 +300,58 @@ fun AdminsScreen(
             },
             onDismiss = { showSelectAdminSheet = false }
         )
+    }
+
+    permissionEditTarget?.let { target ->
+        var currentPerms by remember(target.id, room.adminPermissions) {
+            mutableStateOf(room.permissionsFor(target.id))
+        }
+        SpecBottomSheet(onDismiss = { permissionEditTarget = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "${target.name} Permissions",
+                    fontFamily = FigtreeFontFamily,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SpecTextPrimaryDark
+                )
+                AdminPermission.entries.forEach { perm ->
+                    val enabled = perm in currentPerms
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                currentPerms = if (enabled) currentPerms - perm else currentPerms + perm
+                                onUpdateAdminPermissions(target.id, currentPerms)
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = perm.label,
+                            fontFamily = FigtreeFontFamily,
+                            fontSize = 14.sp,
+                            color = SpecTextPrimaryDark,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { checked ->
+                                currentPerms = if (checked) currentPerms + perm else currentPerms - perm
+                                onUpdateAdminPermissions(target.id, currentPerms)
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = SpecPrimaryCyan)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

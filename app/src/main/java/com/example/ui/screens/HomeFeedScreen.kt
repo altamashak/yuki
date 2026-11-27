@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,7 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * S1 — Home / WePlay Feed Screen (§5.1).
+ * S1 — 雪 YUKI Home Feed Screen (§5.1).
  * Exact light layout:
  * - Top Header: 46dp avatar | CoinPill | Mystery Society cover badge | Events star
  * - 3-Column HexShortcut Row: Ranking (crown top-left) | Tasks (red dot) | Friends
@@ -566,58 +567,106 @@ private fun S1ShortcutsRow(
     onFriendsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .heightIn(min = 112.dp)
     ) {
-        HexShortcut(
-            label = "Ranking",
-            ringBrush = YukiHexRankingGradient,
-            showCrownTopLeft = true,
-            onClick = onRankingClick,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("home_shortcut_ranking")
-        ) {
-            AppIcon(
-                name = YukiIconName.GROUPS,
-                contentDescription = null,
-                tint = Color.White,
-                size = 22.dp
-            )
-        }
+        val compact = maxWidth < 340.dp
+        val artW = if (compact) 60.dp else 68.dp
+        val artH = if (compact) 56.dp else 64.dp
+        val labelSize = if (compact) 13.sp else 15.sp
 
-        HexShortcut(
-            label = "Tasks",
-            ringBrush = YukiHexTasksGradient,
-            showRedDot = pendingTasksCount > 0,
-            onClick = onTasksClick,
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .testTag("home_shortcut_tasks")
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            AppIcon(
-                name = YukiIconName.FEED_TASKS_HEX,
-                contentDescription = null,
-                size = 24.dp
-            )
-        }
+            R08ShortcutItem(
+                label = "Ranking",
+                labelSize = labelSize,
+                onClick = onRankingClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("home_shortcut_ranking")
+            ) {
+                Box(modifier = Modifier.size(width = artW, height = artH)) {
+                    RankingEntryBlobArt(modifier = Modifier.fillMaxSize())
+                }
+            }
 
-        HexShortcut(
-            label = "Friends",
-            ringBrush = YukiHexFriendsGradient,
-            onClick = onFriendsClick,
-            modifier = Modifier
-                .weight(1f)
-                .testTag("home_friends_pill")
-        ) {
-            AppIcon(
-                name = YukiIconName.PERSON_ADD,
-                contentDescription = null,
-                tint = Color.White,
-                size = 22.dp
-            )
+            R08ShortcutItem(
+                label = "Tasks",
+                labelSize = labelSize,
+                onClick = onTasksClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("home_shortcut_tasks")
+            ) {
+                Box(modifier = Modifier.size(width = artW, height = artH)) {
+                    TasksEntryBlobArt(modifier = Modifier.fillMaxSize())
+                    // Separate live red dot shown ONLY when a claimable/new task exists (§7.2)
+                    if (pendingTasksCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = (-2).dp, y = 2.dp)
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(SpecHomeLiveDotRed)
+                                .border(1.5.dp, Color.White, CircleShape)
+                                .testTag("home_tasks_live_dot")
+                        )
+                    }
+                }
+            }
+
+            R08ShortcutItem(
+                label = "Friends",
+                labelSize = labelSize,
+                onClick = onFriendsClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("home_friends_pill")
+            ) {
+                Box(modifier = Modifier.size(width = artW, height = artH)) {
+                    FriendsEntryBlobArt(modifier = Modifier.fillMaxSize())
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun R08ShortcutItem(
+    label: String,
+    labelSize: androidx.compose.ui.unit.TextUnit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    art: @Composable () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        art()
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = label,
+            fontFamily = NunitoFontFamily,
+            fontSize = labelSize,
+            fontWeight = FontWeight.Bold,
+            color = SpecR08NavyLabel,
+            maxLines = 1,
+            textAlign = TextAlign.Center
+        )
     }
 }

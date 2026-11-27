@@ -141,7 +141,7 @@ object YukiShowcaseSeeds {
                 name = "Sharma ji",
                 yukiId = "100 000 001",
                 username = "@sharma_official",
-                bio = "WePlay Official Community Host",
+                bio = "雪 YUKI Official Community Host",
                 avatarUrl = robot,
                 isOnline = true,
                 gender = "Male",
@@ -280,7 +280,7 @@ object YukiShowcaseSeeds {
                 subtitle = "Official",
                 avatarUrl = robot,
                 unreadCount = 0,
-                lastMessageText = "Welcome to WePlay Official Events",
+                lastMessageText = "Welcome to 雪 YUKI Official Events",
                 lastMessageTime = "yesterday",
                 isOnline = true,
                 isOfficial = true
@@ -377,10 +377,10 @@ object YukiShowcaseSeeds {
     )
 
     val defaultDailyTasks: List<DailyTaskItem> = listOf(
-        DailyTaskItem("tk_1", "Daily Sign-in", "Open WePlay & check in", 20, 1, 1, claimed = false),
+        DailyTaskItem("tk_1", "Daily Sign-in", "Open 雪 YUKI & check in", 20, 1, 1, claimed = false),
         DailyTaskItem("tk_2", "Join a Voice Room", "Stay in any room for 5 mins", 30, 1, 1, claimed = false),
         DailyTaskItem("tk_3", "Send a Friendly Message", "Chat with a friend in Chats", 15, 0, 1, claimed = false),
-        DailyTaskItem("tk_4", "Like 3 Moments", "Show appreciation in WePlay feed", 25, 2, 3, claimed = false)
+        DailyTaskItem("tk_4", "Like 3 Moments", "Show appreciation in 雪 YUKI feed", 25, 2, 3, claimed = false)
     )
 
     val defaultRankingEntries: List<RankingEntry> by lazy {

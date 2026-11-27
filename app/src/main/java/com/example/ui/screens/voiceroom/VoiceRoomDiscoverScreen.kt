@@ -376,7 +376,7 @@ fun VoiceRoomDiscoverScreen(
                         .padding(end = 12.dp, bottom = 14.dp)
                 ) {
                     PromoWidget(
-                        is₹49Variant = selectedTab == DiscoverPrimaryTab.POPULAR,
+                        is49RupeeVariant = selectedTab == DiscoverPrimaryTab.POPULAR,
                         onClick = onOpenEvents
                     )
                 }

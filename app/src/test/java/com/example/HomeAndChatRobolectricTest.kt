@@ -1,9 +1,6 @@
 package com.example
 
 import android.content.Context
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -33,6 +31,7 @@ import com.example.data.YukiRepository
 import com.example.model.*
 import com.example.ui.components.YukiBottomNavBar
 import com.example.ui.components.YukiBottomNavItemData
+import com.example.ui.components.YukiIconName
 import com.example.ui.screens.ConversationScreen
 import com.example.ui.screens.HomeFeedScreen
 import com.example.ui.theme.YukiTheme
@@ -53,7 +52,7 @@ class HomeAndChatRobolectricTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `home feed renders header shortcuts secondary row retained sections single multi and text posts`() {
+    fun `home feed renders header shortcuts single multi and text posts`() {
         val sampleUser = User(
             id = "u_self",
             name = "Aoi",
@@ -168,16 +167,6 @@ class HomeAndChatRobolectricTest {
         composeRule.onNodeWithTag("home_shortcut_tasks").assertIsDisplayed()
         composeRule.onNodeWithTag("home_friends_pill").performClick()
         assertTrue(contactsOpened)
-
-        composeRule.onNodeWithTag("home_search_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_quick_call_chip").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_notifications_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_post_button").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("home_feed_list")
-            .performScrollToNode(hasTestTag("home_quick_connect_row"))
-        composeRule.onNodeWithTag("home_add_friend_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_start_room_button").assertIsDisplayed()
 
         // Never show empty state alongside populated posts
         composeRule.onAllNodesWithTag("home_feed_empty").assertCountEquals(0)
@@ -383,11 +372,11 @@ class HomeAndChatRobolectricTest {
             YukiTheme {
                 YukiBottomNavBar(
                     items = listOf(
-                        YukiBottomNavItemData("HOME", "Home", Icons.Filled.Home, Icons.Outlined.Home),
-                        YukiBottomNavItemData("VOICE_ROOMS", "Voice Rooms", Icons.Filled.GraphicEq, Icons.Outlined.GraphicEq),
-                        YukiBottomNavItemData("CHATS", "Chats", Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline, unreadCount = 4),
-                        YukiBottomNavItemData("MOMENTS", "Moments", Icons.Filled.Explore, Icons.Outlined.Explore, showDot = true),
-                        YukiBottomNavItemData("PROFILE", "Profile", Icons.Filled.Person, Icons.Outlined.PersonOutline)
+                        YukiBottomNavItemData("HOME", "Home", YukiIconName.NAV_WEPLAY, YukiIconName.NAV_WEPLAY),
+                        YukiBottomNavItemData("VOICE_ROOMS", "Voice Rooms", YukiIconName.NAV_VOICE_ROOM, YukiIconName.NAV_VOICE_ROOM),
+                        YukiBottomNavItemData("CHATS", "Chats", YukiIconName.NAV_CHATS, YukiIconName.NAV_CHATS, unreadCount = 4),
+                        YukiBottomNavItemData("MOMENTS", "Moments", YukiIconName.NAV_DISCOVER, YukiIconName.NAV_DISCOVER, showDot = true),
+                        YukiBottomNavItemData("PROFILE", "Profile", YukiIconName.NAV_ME, YukiIconName.NAV_ME)
                     ),
                     selectedId = selected,
                     onSelect = { selected = it }
@@ -586,18 +575,24 @@ class HomeAndChatRobolectricTest {
             .performScrollToNode(hasTestTag("voice_play_button_msg_voice"))
         composeRule.onNodeWithTag("voice_play_button_msg_voice").assertIsDisplayed()
 
-        composeRule.onNodeWithText("proposal.pdf").assertIsDisplayed()
-        composeRule.onNodeWithText("Kenji Sato").assertIsDisplayed()
+        composeRule.onNodeWithTag("conversation_message_list")
+            .performScrollToNode(hasText("proposal.pdf", substring = true))
+        composeRule.onNodeWithText("proposal.pdf", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("conversation_message_list")
+            .performScrollToNode(hasText("Kenji Sato", substring = true))
+        composeRule.onNodeWithText("Kenji Sato", substring = true).assertIsDisplayed()
 
         composeRule.onNodeWithTag("chat_plus_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("chat_attachment_tray").assertIsDisplayed()
         composeRule.onNodeWithTag("attachment_album").assertIsDisplayed()
         composeRule.onNodeWithTag("attachment_camera").assertIsDisplayed()
-        composeRule.onNodeWithTag("attachment_file").assertIsDisplayed()
+        composeRule.onNodeWithTag("attachment_private_photos").assertIsDisplayed()
+        composeRule.onNodeWithTag("attachment_games").assertIsDisplayed()
+        composeRule.onNodeWithTag("attachment_red_packet").assertIsDisplayed()
         composeRule.onNodeWithTag("attachment_contact_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("attachment_voice_call").assertIsDisplayed()
-        composeRule.onNodeWithTag("attachment_video_call").assertIsDisplayed()
+        composeRule.onNodeWithTag("attachment_voice_chat").assertIsDisplayed()
 
         composeRule.onNodeWithTag("chat_emoji_button").performClick()
         composeRule.waitForIdle()

@@ -323,19 +323,19 @@ fun RoomRow(
 /** §5.6 & §6: PromoWidget (ticks per second & pager dots auto-advance every 4s) */
 @Composable
 fun PromoWidget(
-    is₹49Variant: Boolean,
+    is49RupeeVariant: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var secondsLeft by remember(is₹49Variant) { mutableIntStateOf(if (is₹49Variant) 0 else 3 * 3600 + 5 * 60 + 56) }
+    var secondsLeft by remember(is49RupeeVariant) { mutableIntStateOf(if (is49RupeeVariant) 0 else 3 * 3600 + 5 * 60 + 56) }
     var activeDot by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(is₹49Variant) {
+    LaunchedEffect(is49RupeeVariant) {
         var tick = 0
         while (true) {
             delay(1000L)
             tick++
-            if (!is₹49Variant && secondsLeft > 0) {
+            if (!is49RupeeVariant && secondsLeft > 0) {
                 secondsLeft--
             }
             if (tick % 4 == 0) {
@@ -344,7 +344,7 @@ fun PromoWidget(
         }
     }
 
-    val timerText = if (is₹49Variant) {
+    val timerText = if (is49RupeeVariant) {
         "8 d 3 h"
     } else {
         val h = secondsLeft / 3600
@@ -359,8 +359,8 @@ fun PromoWidget(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AppIcon(
-            name = if (is₹49Variant) YukiIconName.VOICE_PROMO_GIFT_49 else YukiIconName.VOICE_PROMO_GIFT_299,
-            contentDescription = if (is₹49Variant) "Promo ₹49" else "Gift Pack",
+            name = if (is49RupeeVariant) YukiIconName.VOICE_PROMO_GIFT_49 else YukiIconName.VOICE_PROMO_GIFT_299,
+            contentDescription = if (is49RupeeVariant) "Promo ₹49" else "Gift Pack",
             size = 44.dp
         )
         Spacer(modifier = Modifier.height(2.dp))

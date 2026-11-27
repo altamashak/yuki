@@ -113,6 +113,72 @@ enum class RoomMessageType(val wireValue: String) {
     }
 }
 
+enum class OwnerSessionState {
+    LIVE_OWNER_PRESENT,
+    LIVE_ADMIN_HOSTING,
+    CLOSING,
+    ENDED
+}
+
+enum class OwnerPresenceStatus {
+    ONLINE,
+    RECONNECTING,
+    LEFT
+}
+
+enum class AdminPermission(val wireValue: String, val label: String) {
+    MODERATE_AUDIO("moderate_audio", "Mute / unmute speakers"),
+    MANAGE_SEATS("manage_seats", "Lock / assign seats"),
+    REMOVE_USERS("remove_users", "Remove / ban users"),
+    MODERATE_CHAT("moderate_chat", "Moderate room chat"),
+    EDIT_ANNOUNCEMENT("edit_announcement", "Edit announcement"),
+    EDIT_ROOM("edit_room", "Edit room settings"),
+    HOST_ROOM("host_room", "Host room if Owner leaves");
+
+    companion object {
+        val DEFAULT_ADMIN_PERMISSIONS: Set<AdminPermission> = setOf(
+            MODERATE_AUDIO,
+            MANAGE_SEATS,
+            REMOVE_USERS,
+            MODERATE_CHAT,
+            EDIT_ANNOUNCEMENT,
+            HOST_ROOM
+        )
+
+        fun fromWireList(values: List<String>?): Set<AdminPermission> {
+            if (values == null) return DEFAULT_ADMIN_PERMISSIONS
+            return values.mapNotNull { wire ->
+                entries.find { it.wireValue.equals(wire, ignoreCase = true) }
+            }.toSet()
+        }
+    }
+}
+
+enum class RoomBannerType {
+    ADMIN_HOSTING,
+    CLOSING_COUNTDOWN,
+    OWNER_RETURNED
+}
+
+data class RoomBannerState(
+    val type: RoomBannerType,
+    val message: String,
+    val expiresAtMillis: Long? = null
+)
+
+data class RoomSessionSnapshot(
+    val roomId: String,
+    val sessionId: String = roomId,
+    val state: OwnerSessionState = OwnerSessionState.LIVE_OWNER_PRESENT,
+    val ownerId: String = "",
+    val ownerPresence: OwnerPresenceStatus = OwnerPresenceStatus.ONLINE,
+    val hostingAdminId: String? = null,
+    val hostingAdminName: String? = null,
+    val ownerDisconnectDeadlineMillis: Long? = null,
+    val closingAtMillis: Long? = null,
+    val version: Long = 1L
+)
+
 @Keep
 @IgnoreExtraProperties
 data class VoiceRoom(
@@ -145,6 +211,16 @@ data class VoiceRoom(
     val medals: List<Int> = emptyList(),
     val adminUids: List<String> = emptyList(),
     val invitedSeatUids: List<String> = emptyList(),
+    val roomLevel: Int = 1,
+    val expToday: Int = 0,
+    val fansCount: Int = 0,
+    val membersCount: Int = 0,
+    val region: String = "Global",
+    val partnerSeatUserId: String = "",
+    val partnerSeatUserName: String = "",
+    val partnerSeatUserAvatar: String = "",
+    val awayUserIds: List<String> = emptyList(),
+    val adminPermissions: Map<String, Set<AdminPermission>> = emptyMap(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -156,10 +232,28 @@ data class VoiceRoom(
     fun isOwner(uid: String?): Boolean = !uid.isNullOrBlank() && ownerId == uid
     fun isAdmin(uid: String?): Boolean = !uid.isNullOrBlank() && (ownerId == uid || uid in adminUids)
 
+    fun permissionsFor(uid: String?): Set<AdminPermission> {
+        if (uid.isNullOrBlank()) return emptySet()
+        if (ownerId == uid) return AdminPermission.entries.toSet()
+        if (uid !in adminUids) return emptySet()
+        return adminPermissions[uid] ?: AdminPermission.DEFAULT_ADMIN_PERMISSIONS
+    }
+
+    fun hasAdminPermission(uid: String?, permission: AdminPermission): Boolean {
+        return permission in permissionsFor(uid)
+    }
+
     companion object {
         fun fromSnapshot(doc: DocumentSnapshot): VoiceRoom? {
             if (!doc.exists()) return null
             val data = doc.data ?: return null
+            val rawAdminPerms = data["adminPermissions"] as? Map<*, *>
+            val parsedPerms: Map<String, Set<AdminPermission>> = rawAdminPerms?.mapNotNull { (k, v) ->
+                val adminUid = k as? String ?: return@mapNotNull null
+                val list = (v as? List<*>)?.mapNotNull { it as? String }
+                adminUid to AdminPermission.fromWireList(list)
+            }?.toMap() ?: emptyMap()
+
             return VoiceRoom(
                 id = doc.id,
                 publicRoomId = data["publicRoomId"] as? String ?: doc.id.removePrefix("room_"),
@@ -190,6 +284,16 @@ data class VoiceRoom(
                 medals = (data["medals"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList(),
                 adminUids = (data["adminUids"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
                 invitedSeatUids = (data["invitedSeatUids"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+                roomLevel = (data["roomLevel"] as? Number)?.toInt() ?: 1,
+                expToday = (data["expToday"] as? Number)?.toInt() ?: 0,
+                fansCount = (data["fansCount"] as? Number)?.toInt() ?: 0,
+                membersCount = (data["membersCount"] as? Number)?.toInt() ?: 0,
+                region = data["region"] as? String ?: "Global",
+                partnerSeatUserId = data["partnerSeatUserId"] as? String ?: "",
+                partnerSeatUserName = data["partnerSeatUserName"] as? String ?: "",
+                partnerSeatUserAvatar = data["partnerSeatUserAvatar"] as? String ?: "",
+                awayUserIds = (data["awayUserIds"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),
+                adminPermissions = parsedPerms,
                 createdAt = doc.getTimestamp("createdAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE),
                 updatedAt = doc.getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
             )
@@ -432,8 +536,30 @@ data class ActiveVoiceRoomSession(
     val miniPlayerYFraction: Float = 0.72f,
     val activeAudioRoute: AudioRouteType = AudioRouteType.SPEAKER,
     val availableAudioRoutes: List<AudioRouteType> = listOf(AudioRouteType.SPEAKER, AudioRouteType.EARPIECE),
-    val speakingLevels: Map<String, Float> = emptyMap()
-)
+    val speakingLevels: Map<String, Float> = emptyMap(),
+    val sessionState: OwnerSessionState = OwnerSessionState.LIVE_OWNER_PRESENT,
+    val ownerPresence: OwnerPresenceStatus = OwnerPresenceStatus.ONLINE,
+    val hostingAdminId: String? = null,
+    val hostingAdminName: String? = null,
+    val ownerDisconnectDeadlineMillis: Long? = null,
+    val closingAtMillis: Long? = null,
+    val sessionVersion: Long = 1L,
+    val bannerState: RoomBannerState? = null,
+    val showOwnerEndConfirmDialog: Boolean = false
+) {
+    fun toSnapshot(): RoomSessionSnapshot = RoomSessionSnapshot(
+        roomId = roomId,
+        sessionId = roomId,
+        state = sessionState,
+        ownerId = room.ownerId,
+        ownerPresence = ownerPresence,
+        hostingAdminId = hostingAdminId,
+        hostingAdminName = hostingAdminName,
+        ownerDisconnectDeadlineMillis = ownerDisconnectDeadlineMillis,
+        closingAtMillis = closingAtMillis,
+        version = sessionVersion
+    )
+}
 
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>

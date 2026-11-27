@@ -9,12 +9,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,8 +37,18 @@ import com.example.model.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
 
+enum class MemberListTab {
+    ONLINE,
+    MEMBERS
+}
+
 /**
- * S11 (Light Bottom Sheet with overlapping 76dp cover) + Online Users Sheet + Share Sheet
+ * R01–R03 Room Info Sheet + Tabbed Member List Sheet + Share Sheet (§3C, §6).
+ * - Top-left 77×77dp cover protruding ~28dp above white 20dp-radius sheet.
+ * - Category chip (Friends/Chats) + Advanced Room chip + ID + Copy icon + right Exp Today panel.
+ * - Flat horizontal Owner/Admin strip (46dp circles, zero cards/borders, 68dp pitch).
+ * - Side-by-side Online (n) & Members (n) stat cards opening the tabbed list sheet.
+ * - Fans, Region (no horizontal dividers), Announcement, and pinned Follow/+ Join / Joined footer.
  */
 @Composable
 fun RoomInfoSheet(
@@ -43,6 +57,11 @@ fun RoomInfoSheet(
     seats: List<VoiceRoomSeat>,
     currentUserId: String,
     conversations: List<Conversation>,
+    isFollowingRoom: Boolean = false,
+    isJoinedMember: Boolean = false,
+    onToggleFollowRoom: () -> Unit = {},
+    onJoinMembership: () -> Unit = {},
+    onLeaveMembership: () -> Unit = {},
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUserProfile: (userId: String, displayName: String, avatarUrl: String) -> Unit,
@@ -52,15 +71,19 @@ fun RoomInfoSheet(
     onAdminRemoveFromSeat: (seatIndex: Int, targetName: String) -> Unit,
     onAdminToggleRole: (targetUid: String, makeAdmin: Boolean) -> Unit,
     onAdminKickBan: (targetUid: String, targetName: String, seatIndex: Int?) -> Unit,
-    startWithMembersSheet: Boolean = false
+    startWithMembersSheet: Boolean = false,
+    initialMemberTab: MemberListTab = MemberListTab.ONLINE
 ) {
     val context = LocalContext.current
     val isAdmin = room.isAdmin(currentUserId)
     val isOwner = room.isOwner(currentUserId)
-    var showOnlineUsersSheet by remember(startWithMembersSheet) {
-        mutableStateOf(startWithMembersSheet)
-    }
+    val canEditRoom = isOwner || room.hasAdminPermission(currentUserId, AdminPermission.EDIT_ROOM)
+    var showOnlineUsersSheet by remember(startWithMembersSheet) { mutableStateOf(startWithMembersSheet) }
+    var activeMemberTab by remember(initialMemberTab) { mutableStateOf(initialMemberTab) }
     var showSharePicker by remember { mutableStateOf(false) }
+
+    val onlineCount = members.size.coerceAtLeast(1)
+    val persistentMemberCount = room.membersCount.coerceAtLeast(onlineCount)
 
     if (!showOnlineUsersSheet) {
         Dialog(
@@ -84,37 +107,39 @@ fun RoomInfoSheet(
                         .widthIn(max = 600.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                         color = Color.White,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 25.dp)
+                            .padding(top = 28.dp)
                             .clickable(enabled = false) {}
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 12.dp, bottom = 28.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            // Top-right 40dp circular Shell buttons (Settings + Share)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false)
+                                    .heightIn(max = 520.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp)
+                                    .padding(top = 12.dp, bottom = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Spacer(modifier = Modifier.width(88.dp))
-                                Spacer(modifier = Modifier.weight(1f))
+                                // Top-right 34dp Gear (permission-gated) + Share buttons (48dp touch area)
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (isAdmin) {
+                                    Spacer(modifier = Modifier.width(92.dp))
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    if (canEditRoom) {
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(CircleShape)
+                                                .size(48.dp)
                                                 .clickable {
                                                     onDismiss()
                                                     onOpenSettings()
@@ -124,232 +149,442 @@ fun RoomInfoSheet(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(36.dp)
+                                                    .size(34.dp)
                                                     .clip(CircleShape)
-                                                    .background(SpecBgAlt),
+                                                    .background(Color(0xFFFAFAFB)),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 AppIcon(
                                                     name = YukiIconName.SETTINGS_GEAR,
                                                     contentDescription = "Room Settings",
-                                                    tint = SpecNavy,
+                                                    tint = SpecTextPrimaryDark,
                                                     size = 18.dp
                                                 )
                                             }
                                         }
                                     }
-
                                     Box(
                                         modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
+                                            .size(48.dp)
                                             .clickable { showSharePicker = true }
                                             .testTag("room_info_share_button"),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(36.dp)
+                                                .size(34.dp)
                                                 .clip(CircleShape)
-                                                .background(SpecBgAlt),
+                                                .background(Color(0xFFFAFAFB)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             AppIcon(
                                                 name = YukiIconName.EXPORT_SHARE,
                                                 contentDescription = "Share room",
-                                                tint = SpecNavy,
+                                                tint = SpecTextPrimaryDark,
                                                 size = 18.dp
                                             )
                                         }
                                     }
                                 }
-                            }
 
-                            // Title + ID + Copy
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = room.title,
-                                    fontFamily = NunitoFontFamily,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SpecNavy,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                // Title + Category Chip + Advanced Room + ID + Right-aligned Exp Today panel
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("Room ID", room.publicRoomId))
-                                            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-                                        }
-                                        .padding(vertical = 2.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = room.title,
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 20.sp,
+                                            lineHeight = 26.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = SpecTextPrimaryDark,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            val cat = room.categoryEnum()
+                                            val chipBg = if (cat == RoomCategory.FRIENDS) SpecFriendsChipBg else SpecChatsChipBg
+                                            val chipFg = if (cat == RoomCategory.FRIENDS) SpecFriendsChipFg else SpecChatsChipFg
+                                            Surface(
+                                                color = chipBg,
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = cat.displayLabel,
+                                                    fontFamily = FigtreeFontFamily,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = chipFg,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Surface(
+                                                color = Color(0xFFF8F9F9),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Advanced Room",
+                                                    fontFamily = FigtreeFontFamily,
+                                                    fontSize = 11.sp,
+                                                    color = SpecTextMutedContrast,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .clickable {
+                                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    cm.setPrimaryClip(ClipData.newPlainText("Room ID", room.publicRoomId))
+                                                    Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                                                }
+                                                .padding(vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "ID: ${room.publicRoomId}",
+                                                fontFamily = FigtreeFontFamily,
+                                                fontSize = 11.sp,
+                                                color = SpecTextMutedContrast
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                            AppIcon(
+                                                name = YukiIconName.COPY_OUTLINE,
+                                                contentDescription = "Copy room ID",
+                                                tint = SpecTextMutedContrast,
+                                                size = 12.dp
+                                            )
+                                        }
+                                    }
+
+                                    // Right-aligned Level / Exp Today Panel (#F7FAFB)
+                                    Surface(
+                                        color = SpecExpPanelBg,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.width(102.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                CyanLevelDiamond(level = room.roomLevel, size = 18.dp)
+                                                Text(
+                                                    text = "Exp Today",
+                                                    fontFamily = FigtreeFontFamily,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = SpecTextPrimaryDark
+                                                )
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFFE3EEF2))
+                                            ) {
+                                                val progress = (room.expToday.coerceIn(0, 1000) / 1000f).coerceAtLeast(0.18f)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(progress)
+                                                        .fillMaxHeight()
+                                                        .clip(CircleShape)
+                                                        .background(SpecPrimaryCyan)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Flat horizontal Owner/Admin strip (§6: 46dp circles, NO wrapper cards/borders, 68dp pitch)
+                                val rolePeople = remember(room.ownerId, room.ownerName, room.ownerAvatar, room.adminUids, members) {
+                                    val list = mutableListOf<Triple<String, String, String>>()
+                                    list += Triple(room.ownerId, room.ownerName.ifBlank { "Owner" }, room.ownerAvatar)
+                                    room.adminUids.filter { it != room.ownerId }.forEach { uid ->
+                                        val m = members.find { it.userId == uid }
+                                        list += Triple(uid, m?.name ?: "Admin", m?.avatarUrl.orEmpty())
+                                    }
+                                    list
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    rolePeople.forEachIndexed { idx, (uid, name, avatar) ->
+                                        val itemIsOwner = idx == 0
+                                        Column(
+                                            modifier = Modifier
+                                                .width(64.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    onDismiss()
+                                                    onOpenUserProfile(uid, name, avatar)
+                                                }
+                                                .padding(vertical = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            YukiAvatar(
+                                                imageUrl = avatar,
+                                                name = name,
+                                                size = 46.dp
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = name,
+                                                fontFamily = FigtreeFontFamily,
+                                                fontSize = 11.sp,
+                                                color = SpecTextPrimaryDark,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.height(3.dp))
+                                            Surface(
+                                                color = if (itemIsOwner) SpecOwnerBg else SpecAdminBg,
+                                                shape = CircleShape
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    if (itemIsOwner) {
+                                                        AppIcon(
+                                                            name = YukiIconName.OWNER_PERSON_KEY,
+                                                            contentDescription = null,
+                                                            tint = SpecOwnerFg,
+                                                            size = 9.dp
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = if (itemIsOwner) "Owner" else "Admin",
+                                                        fontFamily = FigtreeFontFamily,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (itemIsOwner) SpecOwnerFg else SpecAdminFg
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Side-by-side Online (n) & Members (n) stat cards (equal weight, 9.dp gap)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    // Online card (#F1FBF0 -> #2EA874)
+                                    Surface(
+                                        color = SpecOnlineBg,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                activeMemberTab = MemberListTab.ONLINE
+                                                showOnlineUsersSheet = true
+                                            }
+                                            .testTag("room_info_online_row")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Online ($onlineCount)",
+                                                fontFamily = FigtreeFontFamily,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = SpecOnlineFg,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            AppIcon(
+                                                name = YukiIconName.CHEVRON_RIGHT,
+                                                contentDescription = "Open Online members",
+                                                tint = SpecOnlineFg,
+                                                size = 13.dp
+                                            )
+                                        }
+                                    }
+
+                                    // Members card (#FFF6ED -> #D9812F)
+                                    Surface(
+                                        color = SpecMembersBg,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                activeMemberTab = MemberListTab.MEMBERS
+                                                showOnlineUsersSheet = true
+                                            }
+                                            .testTag("room_info_members_row")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Members ($persistentMemberCount)",
+                                                fontFamily = FigtreeFontFamily,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = SpecMembersFg,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            AppIcon(
+                                                name = YukiIconName.CHEVRON_RIGHT,
+                                                contentDescription = "Open Room members",
+                                                tint = SpecMembersFg,
+                                                size = 13.dp
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Fans & Region (no horizontal dividers)
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Fans",
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 13.sp,
+                                            color = SpecTextMutedContrast,
+                                            modifier = Modifier.width(86.dp)
+                                        )
+                                        Text(
+                                            text = room.fansCount.toString(),
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color(0xFF2E2D36)
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Region",
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 13.sp,
+                                            color = SpecTextMutedContrast,
+                                            modifier = Modifier.width(86.dp)
+                                        )
+                                        Text(
+                                            text = room.region.ifBlank { "Global" },
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color(0xFF2E2D36)
+                                        )
+                                    }
+                                }
+
+                                // Announcement
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "ID: ${room.publicRoomId}",
-                                        fontFamily = PoppinsFontFamily,
-                                        fontSize = 12.sp,
-                                        color = SpecSlate
+                                        text = "Announcement",
+                                        fontFamily = FigtreeFontFamily,
+                                        fontSize = 13.sp,
+                                        color = SpecTextMutedContrast
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    AppIcon(
-                                        name = YukiIconName.COPY_OUTLINE,
-                                        contentDescription = "Copy room ID",
-                                        tint = SpecCyan,
-                                        size = 14.dp
+                                    Text(
+                                        text = room.announcement.ifBlank { "No announcement yet." },
+                                        fontFamily = FigtreeFontFamily,
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.sp,
+                                        color = Color(0xFF2E2D36)
                                     )
                                 }
                             }
 
-                            // Owner Row with LaurelWingAvatarFrame
+                            // Pinned Footer Action Bar (h=39dp + safe padding)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        onDismiss()
-                                        onOpenUserProfile(room.ownerId, room.ownerName, room.ownerAvatar)
-                                    }
-                                    .padding(vertical = 2.dp),
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                LaurelWingAvatarFrame(
-                                    avatarUrl = room.ownerAvatar,
-                                    name = room.ownerName,
-                                    avatarSize = 40.dp
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = room.ownerName,
-                                        fontFamily = PoppinsFontFamily,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SpecNavy,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "Room Owner",
-                                        fontFamily = PoppinsFontFamily,
-                                        fontSize = 12.sp,
-                                        color = SpecSlate
-                                    )
-                                }
-                                Surface(
-                                    color = Color(0x1FFF9500),
-                                    shape = CircleShape
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                if (isJoinedMember || isOwner) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFF6F7FA))
+                                            .clickable(enabled = !isOwner, onClick = onLeaveMembership)
+                                            .testTag("room_info_joined_footer"),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        AppIcon(
-                                            name = YukiIconName.USER_OUTLINE,
-                                            contentDescription = null,
-                                            tint = SpecOrange,
-                                            size = 12.dp
-                                        )
                                         Text(
-                                            text = "Owner",
-                                            fontFamily = PoppinsFontFamily,
-                                            fontSize = 11.sp,
+                                            text = "Joined",
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = SpecOrange
+                                            color = Color(0xFF66666F)
                                         )
                                     }
-                                }
-                            }
-
-                            // S11 Mint-to-white Online Card (#EEF9F1)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(SpecOnlineCardGradient)
-                                    .border(1.dp, Color(0xFFD5EEDD), RoundedCornerShape(14.dp))
-                                    .clickable { showOnlineUsersSheet = true }
-                                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                                    .testTag("room_info_online_row")
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Online",
-                                        fontFamily = PoppinsFontFamily,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SpecNavy,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = "${members.size.coerceAtLeast(1)}",
-                                        fontFamily = NunitoFontFamily,
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = SpecOnline
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    AppIcon(
-                                        name = YukiIconName.CHEVRON_RIGHT,
-                                        contentDescription = "View online users",
-                                        tint = SpecSlate,
-                                        size = 14.dp
-                                    )
-                                }
-                            }
-
-                            // Announcement Section
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = SpecBgAlt,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "Announcement",
-                                        fontFamily = PoppinsFontFamily,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = SpecNavy
-                                    )
-                                    if (room.announcement.isBlank()) {
+                                } else {
+                                    OutlinedButton(
+                                        onClick = onToggleFollowRoom,
+                                        shape = CircleShape,
+                                        border = BorderStroke(1.5.dp, SpecPrimaryCyan),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .testTag("room_info_follow_button")
+                                    ) {
                                         Text(
-                                            text = "No announcement yet",
-                                            fontFamily = PoppinsFontFamily,
-                                            fontSize = 13.sp,
-                                            color = SpecSlate
+                                            text = if (isFollowingRoom) "Following" else "Follow",
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = SpecPrimaryCyan
                                         )
-                                        if (isAdmin) {
-                                            Text(
-                                                text = "Add announcement",
-                                                fontFamily = PoppinsFontFamily,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = SpecCyan,
-                                                modifier = Modifier
-                                                    .clickable {
-                                                        onDismiss()
-                                                        onOpenSettings()
-                                                    }
-                                                    .padding(vertical = 2.dp)
-                                            )
-                                        }
-                                    } else {
+                                    }
+                                    Button(
+                                        onClick = onJoinMembership,
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(containerColor = SpecPrimaryCyan),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .testTag("room_info_join_button")
+                                    ) {
                                         Text(
-                                            text = room.announcement,
-                                            fontFamily = PoppinsFontFamily,
-                                            fontSize = 13.sp,
-                                            color = SpecNavy
+                                            text = "+ Join",
+                                            fontFamily = FigtreeFontFamily,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
                                         )
                                     }
                                 }
@@ -357,20 +592,20 @@ fun RoomInfoSheet(
                         }
                     }
 
-                    // Overlapping 76dp cover protruding -25dp above sheet edge
+                    // Overlapping 77×77dp square rounded-14dp cover protruding ~28dp above sheet edge
                     Box(
                         modifier = Modifier
                             .padding(start = 18.dp)
-                            .size(76.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .size(77.dp)
+                            .clip(RoundedCornerShape(14.dp))
                             .background(Color.White)
-                            .border(2.dp, Color.White, RoundedCornerShape(16.dp))
+                            .border(2.dp, Color.White, RoundedCornerShape(14.dp))
                     ) {
                         YukiCoverImage(
                             imageUrl = room.coverUrl,
                             contentDescription = "${room.title} cover",
-                            size = 76.dp,
-                            cornerRadius = 16.dp
+                            size = 77.dp,
+                            cornerRadius = 14.dp
                         )
                     }
                 }
@@ -378,7 +613,6 @@ fun RoomInfoSheet(
         }
     }
 
-    // Online Users Sheet
     if (showOnlineUsersSheet) {
         OnlineUsersSheet(
             room = room,
@@ -387,11 +621,10 @@ fun RoomInfoSheet(
             currentUserId = currentUserId,
             isAdmin = isAdmin,
             isOwner = isOwner,
+            initialTab = activeMemberTab,
             onDismiss = {
                 showOnlineUsersSheet = false
-                if (startWithMembersSheet) {
-                    onDismiss()
-                }
+                if (startWithMembersSheet) onDismiss()
             },
             onOpenProfile = { m ->
                 showOnlineUsersSheet = false
@@ -406,7 +639,6 @@ fun RoomInfoSheet(
         )
     }
 
-    // Share Sheet (System Share + In-app Share to YUKI Chats)
     if (showSharePicker) {
         SpecBottomSheet(onDismiss = { showSharePicker = false }) {
             Column(
@@ -418,10 +650,10 @@ fun RoomInfoSheet(
             ) {
                 Text(
                     text = "Share Voice Room",
-                    fontFamily = NunitoFontFamily,
+                    fontFamily = FigtreeFontFamily,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
-                    color = SpecNavy
+                    color = SpecTextPrimaryDark
                 )
                 PrimaryButton(
                     text = "Share via System Sheet",
@@ -440,17 +672,17 @@ fun RoomInfoSheet(
                 HorizontalDivider(color = SpecDivider, thickness = 0.5.dp)
                 Text(
                     text = "Send to a YUKI Chat",
-                    fontFamily = PoppinsFontFamily,
+                    fontFamily = FigtreeFontFamily,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = SpecNavy
+                    color = SpecTextPrimaryDark
                 )
                 if (conversations.isEmpty()) {
                     Text(
                         text = "No active chats yet. Start a chat to invite friends in-app.",
-                        fontFamily = PoppinsFontFamily,
+                        fontFamily = FigtreeFontFamily,
                         fontSize = 12.sp,
-                        color = SpecSlate
+                        color = SpecTextMutedContrast
                     )
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 220.dp)) {
@@ -471,19 +703,19 @@ fun RoomInfoSheet(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = conv.title,
-                                    fontFamily = PoppinsFontFamily,
+                                    fontFamily = FigtreeFontFamily,
                                     fontSize = 15.sp,
-                                    color = SpecNavy,
+                                    color = SpecTextPrimaryDark,
                                     modifier = Modifier.weight(1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Send",
-                                    fontFamily = PoppinsFontFamily,
+                                    fontFamily = FigtreeFontFamily,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = SpecCyan
+                                    color = SpecPrimaryCyan
                                 )
                             }
                         }
@@ -502,6 +734,7 @@ private fun OnlineUsersSheet(
     currentUserId: String,
     isAdmin: Boolean,
     isOwner: Boolean,
+    initialTab: MemberListTab,
     onDismiss: () -> Unit,
     onOpenProfile: (VoiceRoomMember) -> Unit,
     onInviteToSeat: (String, String) -> Unit,
@@ -510,20 +743,22 @@ private fun OnlineUsersSheet(
     onToggleAdmin: (String, Boolean) -> Unit,
     onKickBan: (String, String, Int?) -> Unit
 ) {
+    var selectedTab by remember(initialTab) { mutableStateOf(initialTab) }
     var searchQuery by remember { mutableStateOf("") }
     var adminFilterMode by remember { mutableStateOf(false) }
     var selectedManageMember by remember { mutableStateOf<VoiceRoomMember?>(null) }
 
-    val filteredMembers = remember(members, searchQuery, adminFilterMode, room.ownerId, room.adminUids) {
+    val filteredMembers = remember(members, searchQuery, adminFilterMode, room.ownerId, room.adminUids, selectedTab) {
         val q = searchQuery.trim()
         members.filter { m ->
+            val matchesTab = if (selectedTab == MemberListTab.ONLINE) m.active else true
             val matchesQuery = q.isBlank() ||
                 m.name.contains(q, ignoreCase = true) ||
                 m.userId.contains(q, ignoreCase = true)
             val matchesAdminFilter = !adminFilterMode ||
                 m.userId == room.ownerId ||
                 m.userId in room.adminUids
-            matchesQuery && matchesAdminFilter
+            matchesTab && matchesQuery && matchesAdminFilter
         }
     }
 
@@ -538,18 +773,45 @@ private fun OnlineUsersSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Online ${members.size}",
-                    fontFamily = NunitoFontFamily,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SpecNavy,
-                    modifier = Modifier.weight(1f)
-                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val onlineCount = members.count { it.active }
+                    val totalCount = room.membersCount.coerceAtLeast(members.size)
+                    listOf(
+                        MemberListTab.ONLINE to "Online ($onlineCount)",
+                        MemberListTab.MEMBERS to "Members ($totalCount)"
+                    ).forEach { (tab, label) ->
+                        val active = selectedTab == tab
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedTab = tab }
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = label,
+                                fontFamily = FigtreeFontFamily,
+                                fontSize = 17.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) SpecTextPrimaryDark else SpecTextMutedContrast
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(36.dp)
+                                    .height(2.5.dp)
+                                    .background(if (active) SpecPrimaryCyan else Color.Transparent, CircleShape)
+                            )
+                        }
+                    }
+                }
                 if (isAdmin) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .clickable { adminFilterMode = !adminFilterMode },
                         contentAlignment = Alignment.Center
@@ -564,7 +826,7 @@ private fun OnlineUsersSheet(
                             AppIcon(
                                 name = YukiIconName.ADMIN_PERSON_GEAR,
                                 contentDescription = "Filter or manage admins",
-                                tint = if (adminFilterMode) SpecCyan else SpecNavy,
+                                tint = if (adminFilterMode) SpecPrimaryCyan else SpecTextPrimaryDark,
                                 size = 18.dp
                             )
                         }
@@ -604,11 +866,7 @@ private fun OnlineUsersSheet(
                                 .fillMaxWidth()
                                 .heightIn(min = 60.dp)
                                 .clickable {
-                                    if (canManage) {
-                                        selectedManageMember = member
-                                    } else {
-                                        onOpenProfile(member)
-                                    }
+                                    if (canManage) selectedManageMember = member else onOpenProfile(member)
                                 }
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -626,67 +884,50 @@ private fun OnlineUsersSheet(
                                 ) {
                                     Text(
                                         text = member.name,
-                                        fontFamily = PoppinsFontFamily,
+                                        fontFamily = FigtreeFontFamily,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = SpecNavy,
+                                        color = SpecTextPrimaryDark,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
                                     )
                                     if (memberIsOwner) {
-                                        Surface(
-                                            color = Color(0x1FFF9500),
-                                            shape = CircleShape
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                            ) {
-                                                AppIcon(
-                                                    name = YukiIconName.MIC_FILLED,
-                                                    contentDescription = null,
-                                                    tint = SpecOrange,
-                                                    size = 10.dp
-                                                )
-                                                Text(
-                                                    text = "Owner",
-                                                    fontFamily = PoppinsFontFamily,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = SpecOrange
-                                                )
-                                            }
-                                        }
-                                    } else if (memberIsAdmin) {
-                                        Surface(
-                                            color = SpecCyanSoft,
-                                            shape = CircleShape
-                                        ) {
+                                        Surface(color = SpecOwnerBg, shape = CircleShape) {
                                             Text(
-                                                text = "Admin",
-                                                fontFamily = PoppinsFontFamily,
+                                                text = "Owner",
+                                                fontFamily = FigtreeFontFamily,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = SpecCyan,
+                                                color = SpecOwnerFg,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    } else if (memberIsAdmin) {
+                                        Surface(color = SpecAdminBg, shape = CircleShape) {
+                                            Text(
+                                                text = "Admin",
+                                                fontFamily = FigtreeFontFamily,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = SpecAdminFg,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
                                 }
                                 Text(
-                                    text = if (seat != null) "Seat #${seat.seatIndex + 1}" else "Listener",
-                                    fontFamily = PoppinsFontFamily,
+                                    text = if (seat != null) "Speaking on stage" else "Listener",
+                                    fontFamily = FigtreeFontFamily,
                                     fontSize = 12.sp,
-                                    color = SpecSlate
+                                    color = SpecTextMutedContrast
                                 )
                             }
                             if (canManage) {
                                 AppIcon(
                                     name = YukiIconName.MORE_HORIZ,
                                     contentDescription = "Manage member",
-                                    tint = SpecSlate,
+                                    tint = SpecTextMutedContrast,
                                     size = 20.dp
                                 )
                             }
@@ -722,16 +963,16 @@ private fun OnlineUsersSheet(
                     Column {
                         Text(
                             text = target.name,
-                            fontFamily = NunitoFontFamily,
+                            fontFamily = FigtreeFontFamily,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
-                            color = SpecNavy
+                            color = SpecTextPrimaryDark
                         )
                         Text(
-                            text = if (seat != null) "Speaking on Seat #${seat.seatIndex + 1}" else "In audience",
-                            fontFamily = PoppinsFontFamily,
+                            text = if (seat != null) "Speaking on stage" else "In audience",
+                            fontFamily = FigtreeFontFamily,
                             fontSize = 12.sp,
-                            color = SpecSlate
+                            color = SpecTextMutedContrast
                         )
                     }
                 }
@@ -750,7 +991,7 @@ private fun OnlineUsersSheet(
                         YukiSettingsRow(
                             label = "Invite to Speaker Seat",
                             icon = YukiIconName.MIC_FILLED,
-                            labelColor = SpecCyan,
+                            labelColor = SpecPrimaryCyan,
                             showDivider = true,
                             onClick = {
                                 onInviteToSeat(target.userId, target.name)
@@ -770,7 +1011,7 @@ private fun OnlineUsersSheet(
                         YukiSettingsRow(
                             label = "Move to Listener",
                             icon = YukiIconName.PERSON_REMOVE,
-                            labelColor = SpecOrange,
+                            labelColor = SpecMembersFg,
                             showDivider = true,
                             onClick = {
                                 onRemoveFromSeat(seat.seatIndex, target.name)
@@ -782,7 +1023,7 @@ private fun OnlineUsersSheet(
                         YukiSettingsRow(
                             label = if (targetIsAdmin) "Remove Room Admin" else "Grant Room Admin",
                             icon = YukiIconName.ADMIN_PERSON_GEAR,
-                            labelColor = SpecCyan,
+                            labelColor = SpecPrimaryCyan,
                             showDivider = true,
                             onClick = {
                                 onToggleAdmin(target.userId, !targetIsAdmin)
@@ -793,7 +1034,7 @@ private fun OnlineUsersSheet(
                     YukiSettingsRow(
                         label = "Kick & Ban from Room",
                         icon = YukiIconName.BLOCK_CIRCLE,
-                        labelColor = SpecRed,
+                        labelColor = SpecBadgeRed,
                         showChevron = false,
                         onClick = {
                             onKickBan(target.userId, target.name, seat?.seatIndex)

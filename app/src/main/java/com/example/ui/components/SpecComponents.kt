@@ -208,7 +208,7 @@ fun BottomTabBar(
     }
 }
 
-/** §5.1 & §6: CoinPill (32dp height, #F4F5FA fill, 20dp gold coin, 15dp/700 navy value, 16dp orange '+') */
+/** §5.1 & §6: CoinPill (32dp height, #F4F5FA fill, 20dp single gold coin, 15dp/700 value, 16dp orange '+') */
 @Composable
 fun CoinPill(
     balance: String,
@@ -219,31 +219,32 @@ fun CoinPill(
         shape = CircleShape,
         color = Color(0xFFF4F5FA),
         modifier = modifier
-            .height(32.dp)
+            .heightIn(min = 32.dp)
+            .clip(CircleShape)
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(start = 6.dp, end = 8.dp),
+            modifier = Modifier.padding(start = 6.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AppIcon(
-                name = YukiIconName.FEED_COIN,
-                contentDescription = "Coins",
+                name = YukiIconName.GOLD_COIN_SINGLE,
+                contentDescription = "Gold coins",
                 size = 20.dp
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = balance,
-                fontFamily = PoppinsFontFamily,
+                fontFamily = FigtreeFontFamily,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = SpecNavy,
+                color = SpecTextPrimaryDark,
                 maxLines = 1
             )
             Spacer(modifier = Modifier.width(6.dp))
             AppIcon(
                 name = YukiIconName.FEED_PLUS_ORANGE,
-                contentDescription = "Add Coins",
+                contentDescription = "Top up Gold",
                 size = 16.dp
             )
         }
@@ -876,7 +877,8 @@ fun FloatingLabelField(
     leadingIcon: YukiIconName,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    isError: Boolean = false
+    isError: Boolean = false,
+    inputModifier: Modifier = Modifier
 ) {
     val borderColor = if (isError) SpecRed else SpecPurpleBorder
     Box(
@@ -922,7 +924,7 @@ fun FloatingLabelField(
                         fontWeight = FontWeight.Medium
                     ),
                     cursorBrush = SolidColor(SpecPurple),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = inputModifier.fillMaxWidth()
                 )
             }
         }
